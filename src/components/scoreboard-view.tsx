@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Target } from "lucide-react";
 import { MIN_PAIRED, type Score, type Verdict } from "@/lib/forecast";
-import type { ScoreboardC } from "./types";
+import type { DailyJobC, ScoreboardC } from "./types";
+import { ownerFetch } from "./keys";
 import { Chip, Panel, cx } from "./ui";
 
 const pc = (x: number | null, d = 1): string => (x == null ? "—" : `${(x * 100).toFixed(d)}%`);
@@ -47,8 +48,22 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   );
 }
 
-export default function ScoreboardView() {
+export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean }) {
   const [reload, setReload] = useState(0);
+  // the admin's "run it now" button (the scheduled job does the same thing once a day)
+  const [job, setJob] = useState<{ running: boolean; result: DailyJobC | null; error: string | null }>({ running: false, result: null, error: null });
+  const runJob = async () => {
+    setJob({ running: true, result: null, error: null });
+    try {
+      const r = await ownerFetch("/api/cron/daily?days=1", { method: "POST" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`);
+      setJob({ running: false, result: j as DailyJobC, error: null });
+      setReload((n) => n + 1); // refresh the numbers underneath
+    } catch (e) {
+      setJob({ running: false, result: null, error: e instanceof Error ? e.message : "the job failed" });
+    }
+  };
   // null = nothing loaded yet. On a refresh the old numbers stay on screen until the new ones arrive.
   const [state, setState] = useState<{ data: ScoreboardC | null; error: string | null } | null>(null);
 
@@ -85,6 +100,11 @@ export default function ScoreboardView() {
         </h2>
         {sb && <Chip tone="cyan">{sb.overall.n} graded</Chip>}
         {sb && sb.pending > 0 && <Chip tone="slate">{sb.pending} waiting on their game</Chip>}
+        {sb?.lastForecastAt && (
+          <Chip tone="slate">
+            latest forecast {new Date(sb.lastForecastAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+          </Chip>
+        )}
         <button
           onClick={() => setReload((n) => n + 1)}
           className="clip-tag ml-auto flex items-center gap-1.5 border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8fa3bd] transition-all hover:border-white/25"
@@ -99,6 +119,40 @@ export default function ScoreboardView() {
         <b className="text-[#8fa3bd]">market&apos;s own</b> on the same games, because the market&apos;s price is the best free forecast there is.
         Scores use <b className="text-[#8fa3bd]">Brier</b>: 0 is perfect, 0.250 is a coin flip every time, lower is better.
       </p>
+
+      {isAdmin && (
+        <Panel className="space-y-2 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={runJob}
+              disabled={job.running}
+              className="clip-tag border border-[#39d5ff]/40 bg-[#39d5ff]/10 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#39d5ff] transition-all hover:bg-[#39d5ff]/20 disabled:opacity-50"
+            >
+              {job.running ? "running… up to a minute" : "run the daily job now"}
+            </button>
+            <span className="font-mono text-[10px] leading-snug text-[#5f7089]">
+              Forecasts every upcoming game today and scores what has finished. It never places or changes a bet. (Also runs by itself once a day when the schedule is switched on.)
+            </span>
+          </div>
+          {job.error && <div className="font-mono text-[11px] text-[#ff4757]">couldn&apos;t run it — {job.error}</div>}
+          {job.result && (
+            <div className="space-y-1 font-mono text-[11px] text-[#b9c8dc]">
+              <div>
+                done in {(job.result.elapsedMs / 1000).toFixed(1)} s · {job.result.forecastsStored} forecast{job.result.forecastsStored === 1 ? "" : "s"} written
+                {job.result.graded ? ` · scored ${job.result.graded.forecasts?.graded ?? 0} forecast${(job.result.graded.forecasts?.graded ?? 0) === 1 ? "" : "s"} and ${job.result.graded.bets?.graded ?? 0} bet${(job.result.graded.bets?.graded ?? 0) === 1 ? "" : "s"}` : ""}
+              </div>
+              {job.result.warnings.map((w, i) => (
+                <div key={i} className="text-[#ffb020]">⚠ {w}</div>
+              ))}
+              {job.result.skipped.map((k, i) => (
+                <div key={i} className="text-[#5f7089]">
+                  skipped {k.sports.join("+")} · {k.reason}
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
 
       {!state && <Panel className="p-8 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-[#5f7089]">loading the scoreboard…</Panel>}
       {state?.error && <Panel className="p-5 font-mono text-[11px] text-[#ff4757]">couldn&apos;t load the scoreboard — {state.error}</Panel>}

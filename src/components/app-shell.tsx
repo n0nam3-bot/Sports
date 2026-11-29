@@ -499,7 +499,7 @@ export default function AppShell() {
         {tab === "ledger" && (
           <RunsView runs={runsData} grade={grade} syncing={syncing} betsByPred={betsByPred} onSaveBet={saveBet} onRemoveBet={removeBet} />
         )}
-        {tab === "score" && <ScoreboardView />}
+        {tab === "score" && <ScoreboardView isAdmin={isAdmin} />}
         {tab === "bets" && (
           <MyBetsView
             bets={bets}

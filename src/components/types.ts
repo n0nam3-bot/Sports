@@ -1,6 +1,9 @@
 // Client-mirrored API types, kept free of server imports so the bundle stays clean. The one exception is a
-// type-only import from lib/forecast (pure, no runtime code) so the Scoreboard's scoring types cannot drift.
+// type-only imports from lib/forecast and lib/daily (erased at build; no runtime code) so the Scoreboard's types cannot drift.
+import type { DailyJobResult } from "@/lib/daily";
 import type { Scoreboard } from "@/lib/forecast";
+
+export type DailyJobC = DailyJobResult;
 
 export interface TeamInfoC {
   id: string; abbr: string; name: string; logo: string; color: string;
@@ -163,6 +166,8 @@ export interface ScoreboardC extends Scoreboard {
   since: string | null;
   /** forecasts still waiting for their game to finish */
   pending: number;
+  /** when a forecast was last written or refreshed — a heartbeat for the daily job */
+  lastForecastAt: string | null;
   recent: {
     slateDate: string;
     sport: string;
