@@ -23,6 +23,9 @@ export async function GET() {
       .from(forecasts)
       .where(eq(forecasts.outcome, "pending"));
 
+    // a heartbeat: when was a forecast last written? (so the owner can tell the daily job is alive)
+    const [last] = await db.select({ at: sql<Date | string | null>`max(${forecasts.updatedAt})` }).from(forecasts);
+
     const board = scoreForecasts(
       graded.map((r) => ({ sport: r.sport, pModel: r.pModel, pMarket: r.pMarket, outcome: r.outcome === "win" ? ("win" as const) : ("loss" as const) })),
     );
@@ -31,6 +34,8 @@ export async function GET() {
       /** the earliest game in the scored window */
       since: graded.length ? graded.reduce((m, r) => (r.slateDate < m ? r.slateDate : m), graded[0].slateDate) : null,
       pending: pend?.n ?? 0,
+      /** when a forecast was last written or refreshed (null when there are none) */
+      lastForecastAt: last?.at ? new Date(last.at).toISOString() : null,
       ...board,
       /** the last results, newest first — so the numbers can be checked against real games */
       recent: graded.slice(0, 12).map((r) => ({
