@@ -67,6 +67,21 @@ error. It says "too early" until there are 30+ games with a market price, and it
 the numbers support it. It also shows whether our percentages mean what they say (do our 60% calls win about 60%?)
 and the latest results, so you can check it against real games.
 
+### Daily automatic forecasts (optional)
+The Scoreboard needs 30+ games with a market price per sport before it can say anything, and a forecast only exists
+for a slate someone has run. So the repo ships a once-a-day job (`vercel.json` → `/api/cron/daily`, 14:00 UTC — on
+Vercel's free plan it runs sometime within that hour) that forecasts every upcoming game for today and tomorrow, then
+scores everything that has finished. It needs no AI keys, **never places or changes a bet, never creates a run**, and is
+safe to run twice.
+
+**Switch it on (Vercel):** Settings → Environment Variables → add `CRON_SECRET` (a long random string — letters and
+numbers only, at least 16 characters) for *Production*, then **redeploy** (Vercel reads it at build time; cron jobs run
+only on the production deployment). Until it is set the endpoint refuses everything, so uploading the code switches
+nothing on by itself. **Check it:** the Scoreboard tab shows *latest forecast …* — when a forecast was last written —
+and Vercel → Schedules → Cron Jobs → View Logs lists each run. **Run it by hand:** with `ADMIN_OWNER_ID` set, the
+Scoreboard tab shows a **run the daily job now** button. Other hosts: any scheduler can call `GET` or `POST
+/api/cron/daily` with the header `Authorization: Bearer <CRON_SECRET>`.
+
 ### Price provenance — book price vs model price
 Every pick says where its number came from:
 - **BOOK PRICE** — a posted sportsbook price (spread, moneyline, game total). EV is measured against it.
@@ -222,7 +237,10 @@ and set `DATABASE_URL`. Long-lived server: full fire-and-forget pipeline + polli
 
 ### Environment variables (all optional except the database)
 `DATABASE_URL` (required) · `GEMINI_API_KEY` (+`GEMINI_MODEL`) · `XAI_API_KEY` (+`GROK_MODEL`) ·
-`OPENROUTER_API_KEY` (+`OPENROUTER_MODEL`) · `OLLAMA_BASE_URL` (+`OLLAMA_MODEL`)
+`OPENROUTER_API_KEY` (+`OPENROUTER_MODEL`) · `OLLAMA_BASE_URL` (+`OLLAMA_MODEL`) ·
+`ADMIN_OWNER_ID` (your workspace id — copy it from **My Bets**; unlocks editing an agent's prompt and the Scoreboard's
+*run the daily job now* button) · `CRON_SECRET` (switches on the once-a-day forecast + grade job — see *Daily automatic
+forecasts*; letters and numbers only, 16+ characters, **redeploy after adding it**)
 
 ## Bring Your Own AI (no hardcoding, no accounts)
 
