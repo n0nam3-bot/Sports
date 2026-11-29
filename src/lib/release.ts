@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.3.0",
+  version: "5.4.0",
   name: "Market-Anchored Engine",
-  built: "2026-11-26",
+  built: "2026-11-28",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -36,6 +36,7 @@ export const RELEASE = {
     duplicateProtection: true,
     ledgerLogSplit: true,
     scoreboard: true,
+    dailyForecastJob: true,
     byoAiKeys: true,
   },
   mmaOdds: {

@@ -668,12 +668,66 @@ const STALE_DAYS = 5;
 const STATS_GRACE_DAYS = 3;
 
 /**
- * Record a forecast for every game the scouts could read: our win probability for the side we favour,
- * next to the vig-free market's (see forecast.ts). It is a PREDICTION, not a bet — no stake, no selection.
- * The number comes straight from the deterministic scout, before any LLM review or card selection, so it
- * does not depend on discipline, keys or who ran the slate. The latest pre-game forecast wins; a graded
- * row is frozen. Best-effort: the scoreboard must never be able to break a run.
+ * Compute and store (upsert) a forecast for every game the scouts could read: our win probability for the
+ * side we favour, next to the vig-free market's (see forecast.ts). It is a PREDICTION, not a bet — no stake,
+ * no selection. The number comes straight from the deterministic scout, before any LLM review or card
+ * selection, so it does not depend on discipline, keys or who ran the slate. The latest pre-game forecast
+ * wins; a graded row is frozen. Shared by a run and by the daily job (runId null). Returns how many were
+ * stored; throws on a database error and leaves the decision to the caller.
  */
+export async function storeForecasts(
+  runId: number | null,
+  slateDate: string,
+  pre: GameInfo[],
+  intels: { g: GameInfo; intel: GameIntel }[],
+): Promise<number> {
+  const intelOf = new Map(intels.map((x) => [x.g.eventId, x.intel]));
+  const byGame = new Map<string, GameForecast>();
+  for (const g of pre) {
+    const intel = intelOf.get(g.eventId);
+    const f = g.combat ? forecastBout(g) : intel ? forecastTeam(g, intel) : null;
+    if (f) byGame.set(`${f.sport}|${f.eventId}`, f); // one per game (a single INSERT can't touch a row twice)
+  }
+  const rows = [...byGame.values()];
+  if (!rows.length) return 0;
+  await db
+    .insert(forecasts)
+    .values(
+      rows.map((f) => ({
+        slateDate,
+        sport: f.sport,
+        eventId: f.eventId,
+        matchup: f.matchup,
+        startTime: new Date(f.startTime),
+        pick: f.pick,
+        side: f.side,
+        pModel: f.pModel,
+        pMarket: f.pMarket,
+        note: f.note,
+        runId,
+        engineVersion: ENGINE_VERSION,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [forecasts.slateDate, forecasts.sport, forecasts.eventId],
+      set: {
+        matchup: sql`excluded.matchup`,
+        startTime: sql`excluded.start_time`,
+        pick: sql`excluded.pick`,
+        side: sql`excluded.side`,
+        pModel: sql`excluded.p_model`,
+        pMarket: sql`excluded.p_market`,
+        note: sql`excluded.note`,
+        runId: sql`excluded.run_id`,
+        engineVersion: sql`excluded.engine_version`,
+        updatedAt: new Date(),
+      },
+      setWhere: eq(forecasts.outcome, "pending"), // a graded forecast is frozen
+    });
+  return rows.length;
+}
+
+/** A run's forecast step. Best-effort: the scoreboard must never be able to break a run. */
 async function recordForecasts(
   runId: number,
   slateDate: string,
@@ -681,54 +735,11 @@ async function recordForecasts(
   intels: { g: GameInfo; intel: GameIntel }[],
 ): Promise<void> {
   try {
-    const intelOf = new Map(intels.map((x) => [x.g.eventId, x.intel]));
-    const byGame = new Map<string, GameForecast>();
-    for (const g of pre) {
-      const intel = intelOf.get(g.eventId);
-      const f = g.combat ? forecastBout(g) : intel ? forecastTeam(g, intel) : null;
-      if (f) byGame.set(`${f.sport}|${f.eventId}`, f); // one per game (a single INSERT can't touch a row twice)
-    }
-    const rows = [...byGame.values()];
-    if (rows.length) {
-      await db
-        .insert(forecasts)
-        .values(
-          rows.map((f) => ({
-            slateDate,
-            sport: f.sport,
-            eventId: f.eventId,
-            matchup: f.matchup,
-            startTime: new Date(f.startTime),
-            pick: f.pick,
-            side: f.side,
-            pModel: f.pModel,
-            pMarket: f.pMarket,
-            note: f.note,
-            runId,
-            engineVersion: ENGINE_VERSION,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [forecasts.slateDate, forecasts.sport, forecasts.eventId],
-          set: {
-            matchup: sql`excluded.matchup`,
-            startTime: sql`excluded.start_time`,
-            pick: sql`excluded.pick`,
-            side: sql`excluded.side`,
-            pModel: sql`excluded.p_model`,
-            pMarket: sql`excluded.p_market`,
-            note: sql`excluded.note`,
-            runId: sql`excluded.run_id`,
-            engineVersion: sql`excluded.engine_version`,
-            updatedAt: new Date(),
-          },
-          setWhere: eq(forecasts.outcome, "pending"), // a graded forecast is frozen
-        });
-    }
+    const stored = await storeForecasts(runId, slateDate, pre, intels);
     await trace(runId, {
       layer: "system",
       agent: "KERNEL",
-      message: `Forecast: a win probability for ${rows.length} of ${pre.length} upcoming games (ours next to the vig-free market's)${rows.length < pre.length ? ` — the rest have no posted moneyline or a readable board, so there is nothing to anchor to` : ""}. A forecast is a prediction, not a bet: stakes come only from the council's card.`,
+      message: `Forecast: a win probability for ${stored} of ${pre.length} upcoming games (ours next to the vig-free market's)${stored < pre.length ? ` — the rest have no posted moneyline or a readable board, so there is nothing to anchor to` : ""}. A forecast is a prediction, not a bet: stakes come only from the council's card.`,
       mood: "info",
     });
   } catch (e) {
