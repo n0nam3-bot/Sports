@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { PlaybookParams } from "../lib/playbook";
 
 export type AgentLayer = "scout" | "analyst" | "council";
 
@@ -148,10 +149,55 @@ export const agents = pgTable("agents", {
     .default(sql`'[]'::jsonb`),
   /** version of the built-in playbook this row was last seeded from */
   promptVersion: integer("prompt_version").notNull().default(0),
+  // ---- playbooks (v5.5.0): wins/losses/pushes/voids above belong to the playbook below ----
+  voids: integer("voids").notNull().default(0),
+  /** which playbook (1, 2, 3…) this row is running; every change starts the next one with a clean record */
+  playbookNo: integer("playbook_no").notNull().default(1),
+  playbookStartedAt: timestamp("playbook_started_at", { withTimezone: true }).notNull().defaultNow(),
+  /** how it began: builtin | handtune | reset | restore | auto | archived */
+  playbookSource: text("playbook_source").notNull().default("builtin"),
+  playbookNote: text("playbook_note").notNull().default(""),
+  /** the rung of the agent's ladder (0 = built-in settings) */
+  ladderStep: integer("ladder_step").notNull().default(0),
+  /** the settings in force (see PlaybookParams); never looser than built-in */
+  params: jsonb("params").$type<PlaybookParams>().notNull().default(sql`'{}'::jsonb`),
+  /** over graded wins + losses on this playbook: the sum of the prices' break-even probabilities, and its variance (the z-test) */
+  expWins: real("exp_wins").notNull().default(0),
+  expVar: real("exp_var").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });
+
+/**
+ * Every playbook an agent has finished running, with the record it earned. (The one it is running now
+ * lives on its `agents` row.) A late result still lands here: a pick is credited to the playbook it was
+ * released under, whenever it is graded.
+ */
+export const agentPlaybooks = pgTable(
+  "agent_playbooks",
+  {
+    id: serial("id").primaryKey(),
+    ownerId: text("owner_id").notNull().default("house"),
+    agentKey: text("agent_key").notNull(),
+    no: integer("no").notNull(),
+    source: text("source").notNull().default("builtin"),
+    note: text("note").notNull().default(""),
+    prompt: text("prompt").notNull().default(""),
+    params: jsonb("params").$type<PlaybookParams>().notNull().default(sql`'{}'::jsonb`),
+    ladderStep: integer("ladder_step").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    pushes: integer("pushes").notNull().default(0),
+    voids: integer("voids").notNull().default(0),
+    expWins: real("exp_wins").notNull().default(0),
+    expVar: real("exp_var").notNull().default(0),
+    ratingEnd: real("rating_end"),
+  },
+  (t) => [uniqueIndex("agent_playbooks_owner_key_no_idx").on(t.ownerId, t.agentKey, t.no)],
+);
 
 export const runs = pgTable("runs", {
   id: serial("id").primaryKey(),
@@ -235,6 +281,11 @@ export const predictions = pgTable("predictions", {
     .$type<string[]>()
     .notNull()
     .default(sql`'[]'::jsonb`),
+  /** v5.5.0: the playbook number each backing agent was running when this pick was released (empty on older picks = playbook 1) */
+  playbooks: jsonb("playbooks")
+    .$type<Record<string, number>>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   reasoning: text("reasoning").notNull().default(""),
   grade: jsonb("grade")
     .$type<GradeSpec>()
@@ -311,6 +362,7 @@ export const forecasts = pgTable(
 );
 
 export type AgentRow = typeof agents.$inferSelect;
+export type AgentPlaybookRow = typeof agentPlaybooks.$inferSelect;
 export type RunRow = typeof runs.$inferSelect;
 export type PredictionRow = typeof predictions.$inferSelect;
 export type UserBetRow = typeof userBets.$inferSelect;
