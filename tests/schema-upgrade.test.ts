@@ -81,9 +81,49 @@ test("agents: playbooks upgrade, the retired scout is removed, history is archiv
   assert.equal(quant.wins, 0);
   const log = quant.improvements as { reason: string; detail: string }[];
   assert.equal(log.length, 1, "archived exactly once");
-  assert.match(log[0].reason, /upgraded to v5/);
+  assert.match(log[0].reason, new RegExp(`upgraded to v${PROMPT_VERSION}`));
   assert.match(log[0].detail, /40W–38L/, "the old record is preserved in the log");
   assert.match(log[0].detail, /SELF-CORRECTION LOG/, "the replaced prompt is preserved in the log");
+});
+
+test("playbooks: a v5 database gains the playbook columns and table, and the old record is ARCHIVED as playbook 1, not wiped", async () => {
+  const cols = (t: string) => rows(`SELECT column_name FROM information_schema.columns WHERE table_name='${t}'`).then((r) => r.map((c) => c.column_name));
+  for (const c of ["voids", "playbook_no", "playbook_started_at", "playbook_source", "playbook_note", "ladder_step", "params", "exp_wins", "exp_var"]) {
+    assert.ok((await cols("agents")).includes(c), `agents.${c}`);
+  }
+  assert.ok((await cols("predictions")).includes("playbooks"), "predictions.playbooks");
+  for (const c of ["owner_id", "agent_key", "no", "source", "note", "prompt", "params", "ladder_step", "started_at", "ended_at", "wins", "losses", "pushes", "voids", "exp_wins", "exp_var", "rating_end"]) {
+    assert.ok((await cols("agent_playbooks")).includes(c), `agent_playbooks.${c}`);
+  }
+  assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='agent_playbooks_owner_key_no_idx'`)).length, 1);
+
+  // the legacy pick has no stamp: that means "playbook 1"
+  assert.deepEqual((await rows(`SELECT playbooks FROM predictions WHERE dedupe_key='legacy-key-1'`))[0].playbooks, {});
+
+  // QUANT's v4/v5 record (40W–38L–2P, with a drifted prompt) is preserved as playbook 1, and a new playbook 2 started at 0-0
+  const [now] = await rows(`SELECT playbook_no, playbook_source, playbook_note, wins, losses, pushes, voids, ladder_step, params FROM agents WHERE agent_key='scout-quant'`);
+  assert.equal(now.playbook_no, 2);
+  assert.equal(now.playbook_source, "builtin");
+  assert.match(now.playbook_note as string, /Playbook upgraded to v/);
+  assert.deepEqual([now.wins, now.losses, now.pushes, now.voids, now.ladder_step], [0, 0, 0, 0, 0]);
+  assert.deepEqual(now.params, {});
+  const archived = await rows(`SELECT no, wins, losses, pushes, voids, prompt, rating_end, ended_at FROM agent_playbooks WHERE agent_key='scout-quant' AND owner_id='house'`);
+  assert.equal(archived.length, 1, "archived once — and ensureAgentsSeeded ran twice");
+  assert.equal(archived[0].no, 1);
+  assert.deepEqual([archived[0].wins, archived[0].losses, archived[0].pushes], [40, 38, 2]);
+  assert.match(archived[0].prompt as string, /SELF-CORRECTION LOG/, "the drifted prompt it ran is kept verbatim");
+  assert.equal(archived[0].rating_end, 1488.5);
+  assert.ok(archived[0].ended_at);
+  // every outdated agent got the same treatment, and nothing was invented for the retired scout
+  assert.equal((await rows(`SELECT 1 FROM agent_playbooks WHERE agent_key='scout-matchup'`)).length, 0);
+  assert.equal((await rows(`SELECT 1 FROM agent_playbooks WHERE agent_key='council-risk'`)).length, 1);
+
+  // …and a pick released before playbooks existed is credited to playbook 1, i.e. the archive, when it is finally graded
+  const { settleAgentRatings } = await import("../src/lib/agents");
+  await settleAgentRatings([{ agents: ["QUANT"], outcome: "win", modelProb: 0.6, confidence: 60, odds: -110, playbooks: {} }]);
+  const [after] = await rows(`SELECT wins FROM agents WHERE agent_key='scout-quant'`);
+  assert.equal(after.wins, 0, "the new playbook's record is untouched by a pre-playbook pick");
+  assert.equal((await rows(`SELECT wins FROM agent_playbooks WHERE agent_key='scout-quant'`))[0].wins, 41, "the archive took the late result");
 });
 
 test("the pre-existing prediction is still readable through the app's own schema", async () => {

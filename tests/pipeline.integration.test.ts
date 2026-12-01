@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 
 import { installFakeEspn, newState, type FakeState } from "./fake-espn";
 import { db } from "../src/db";
-import { agents, forecasts, predictions, runs, userBets, type GradeSpec, type MmaGrade } from "../src/db/schema";
+import { agentPlaybooks, agents, forecasts, predictions, runs, userBets, type GradeSpec, type MmaGrade } from "../src/db/schema";
 import { ensureSchema } from "../src/lib/schema";
 import { cachedSlate, clearSlateCache, dedupeKeyFor, gradeForecasts, gradePending, runPipeline } from "../src/lib/engine";
 import { getFinals } from "../src/lib/espn";
@@ -856,6 +856,45 @@ test("stale pending bets are voided instead of hanging forever; unreadable stats
   state.phase = "final";
 });
 
+test("playbooks: a voided staked pick shows up as a void on its agent's current playbook — and moves no rating", async () => {
+  state.phase = "pre";
+  const [c0] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.codename} = 'COMMISSIONER'`);
+  await db.insert(predictions).values({
+    ownerId: OWNER, dedupeKey: "stale-void-credit", runId: run1, sortOrder: 97, slateDate: D, sport: "nba", eventId: "NOPE3", matchup: "X @ Y",
+    category: "spread", pick: "Y -2.5", lineLabel: "x", odds: -110, units: 1, confidence: 55, edge: 2, grade: { side: "home", line: -2.5 },
+    startTime: new Date(Date.now() - 6 * 86_400_000), agents: ["COMMISSIONER"], playbooks: { COMMISSIONER: c0.playbookNo },
+  });
+  // a LEAN (no stake) that is voided must not touch anyone's record
+  await db.insert(predictions).values({
+    ownerId: OWNER, dedupeKey: "stale-void-lean", runId: run1, sortOrder: 96, slateDate: D, sport: "nba", eventId: "NOPE4", matchup: "X @ Y",
+    category: "spread", pick: "Y -3.5", lineLabel: "x", odds: -110, units: 0, confidence: 55, edge: 2, grade: { side: "home", line: -3.5 },
+    startTime: new Date(Date.now() - 6 * 86_400_000), agents: ["COMMISSIONER"], playbooks: { COMMISSIONER: c0.playbookNo },
+  });
+  const res = await gradePending();
+  state.phase = "final";
+  assert.equal(res.voided, 2, "both were voided");
+  const [c1] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.codename} = 'COMMISSIONER'`);
+  assert.equal(c1.voids - c0.voids, 1, "only the staked pick is on the record");
+  assert.equal(c1.rating, c0.rating, "a void never moves a rating");
+  assert.equal(c1.wins + c1.losses, c0.wins + c0.losses);
+});
+
+test("playbooks: every pick the pipeline released carries the playbook each backing agent was running", async () => {
+  const rows = await allPreds();
+  const stamped = rows.filter((p) => Object.keys(p.playbooks).length > 0);
+  assert.ok(stamped.length >= 3, `the pipeline's own picks are stamped (${stamped.length})`);
+  const roster = await listAgents("house");
+  for (const p of stamped) {
+    assert.deepEqual(Object.keys(p.playbooks).sort(), [...new Set(p.agents)].sort(), `${p.pick}: one stamp per backing agent`);
+    for (const [who, no] of Object.entries(p.playbooks)) {
+      assert.ok(Number.isInteger(no) && no >= 1, `${p.pick}: ${who} → ${no}`);
+      assert.ok(roster.some((a) => a.codename === who), `${who} is a real agent`);
+    }
+  }
+  // …and the two kinds of pick that were inserted by hand in these tests have none, which means "playbook 1"
+  assert.ok(rows.some((p) => Object.keys(p.playbooks).length === 0));
+});
+
 // ---------------------------------------------------------------------------
 test("tracker: bets are personal, priced at what the person got, and settle from the graded result", async () => {
   const preds = await allPreds();
@@ -1005,22 +1044,66 @@ test("API privacy: workspace ids never leave the server; the tracker refuses ano
 });
 
 test("the agents API edits only the house roster (it used to rewrite every workspace's copy)", async () => {
-  // a second workspace with its own copy of an agent
-  await db.insert(agents).values({ id: `${OTHER}:scout-quant`, ownerId: OTHER, agentKey: "scout-quant", codename: "QUANT", layer: "scout", sortOrder: 1, title: "t", job: "j", prompt: "THEIR PRIVATE PROMPT", model: "m", rating: 1500, promptVersion: 5 });
+  // a second workspace with its own copy of a reviewer
+  await db.insert(agents).values({ id: `${OTHER}:expert-nba`, ownerId: OTHER, agentKey: "expert-nba", codename: "NBA_EXPERT", layer: "scout", sortOrder: 7, title: "t", job: "j", prompt: "THEIR PRIVATE PROMPT", model: "m", rating: 1500, promptVersion: 5 });
   process.env.ADMIN_OWNER_ID = "wadminowner0001";
   const route = await import("../src/app/api/agents/route");
-  const res = await route.PATCH(new NextRequest("http://x/api/agents", { method: "PATCH", headers: { "x-neonslip-owner": "wadminowner0001" }, body: JSON.stringify({ id: "scout-quant", prompt: "HOUSE EDIT — operator tuned playbook text" }) }));
+  const asAdmin = (method: string, body?: unknown) => new NextRequest("http://x/api/agents", { method, headers: { "x-neonslip-owner": "wadminowner0001" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const res = await route.PATCH(asAdmin("PATCH", { id: "expert-nba", prompt: "HOUSE EDIT — operator tuned playbook text" }));
   assert.equal(res.status, 200);
-  const rows = await db.select().from(agents).where(eq(agents.agentKey, "scout-quant"));
+  const rows = await db.select().from(agents).where(eq(agents.agentKey, "expert-nba"));
   assert.equal(rows.find((r) => r.ownerId === "house")!.prompt, "HOUSE EDIT — operator tuned playbook text");
   assert.equal(rows.find((r) => r.ownerId === OTHER)!.prompt, "THEIR PRIVATE PROMPT");
-  // reset restores the built-in playbook and archives what it replaced
-  const reset = await route.POST(new NextRequest("http://x/api/agents", { method: "POST", headers: { "x-neonslip-owner": "wadminowner0001" }, body: JSON.stringify({ id: "scout-quant" }) }));
+  assert.equal(rows.find((r) => r.ownerId === "house")!.playbookSource, "handtune");
+  assert.equal(rows.find((r) => r.ownerId === OTHER)!.playbookNo, 1, "the other workspace's playbook did not move");
+
+  // a deterministic agent has no prompt to edit: it is refused, with the reason, and nothing changes
+  const refused = await route.PATCH(asAdmin("PATCH", { id: "scout-quant", prompt: "A long enough replacement prompt for QUANT." }));
+  assert.equal(refused.status, 400);
+  assert.match(((await refused.json()) as { error: string }).error, /deterministic agent: no model ever reads its text/);
+  const [quant] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.agentKey} = 'scout-quant'`);
+  assert.match(quant.prompt, /market-anchored/i);
+
+  // reset restores the built-in playbook, archives what it replaced, and restarts the record
+  const reset = await route.POST(asAdmin("POST", { id: "expert-nba" }));
   assert.equal(reset.status, 200);
-  const [house] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.agentKey} = 'scout-quant'`);
-  assert.match(house.prompt, /market-anchored/i);
-  assert.ok(house.improvements.some((i) => /HOUSE EDIT/.test(i.detail)), "the replaced prompt is archived");
+  const [house] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.agentKey} = 'expert-nba'`);
+  assert.match(house.prompt, /NBA reviewer/i);
+  assert.ok(house.improvements.some((i) => /HOUSE EDIT/.test(i.detail)), "the replaced prompt is archived in the log");
+  assert.equal(house.playbookSource, "reset");
+  assert.equal(house.wins + house.losses + house.pushes + house.voids, 0, "a new playbook starts at 0-0-0 with no voids");
+
+  // …and an archived playbook can be run again
+  const history = await db.select().from(agentPlaybooks).where(sql`${agentPlaybooks.agentKey} = 'expert-nba' and ${agentPlaybooks.ownerId} = 'house'`);
+  const edited = history.find((h) => /HOUSE EDIT/.test(h.prompt))!;
+  assert.ok(edited, "the hand-tuned playbook is in the history, with its text");
+  const bad = await route.POST(asAdmin("POST", { id: "expert-nba", restore: "banana" }));
+  assert.equal(bad.status, 400);
+  const nope = await route.POST(asAdmin("POST", { id: "expert-nba", restore: 999 }));
+  assert.equal(nope.status, 404);
+  const back = await route.POST(asAdmin("POST", { id: "expert-nba", restore: edited.no }));
+  assert.equal(back.status, 200);
+  const [restored] = await db.select().from(agents).where(sql`${agents.ownerId} = 'house' and ${agents.agentKey} = 'expert-nba'`);
+  assert.equal(restored.prompt, "HOUSE EDIT — operator tuned playbook text");
+  assert.equal(restored.playbookSource, "restore");
+
+  // the Roster screen's payload: every agent carries its playbook, record, standing and history
+  const list = (await (await route.GET(new NextRequest("http://x/api/agents", { headers: { "x-neonslip-owner": "wadminowner0001" } }))).json()) as {
+    agents: { codename: string; playbook: { no: number; kind: string; record: { wins: number; losses: number; pushes: number; voids: number }; standing: { status: string }; history: { no: number }[]; steps: number } }[];
+    isAdmin: boolean;
+    autoUpgrades: boolean;
+  };
+  assert.equal(list.agents.length, 17);
+  assert.equal(list.autoUpgrades, true);
+  assert.ok(list.agents.every((a) => a.playbook && a.playbook.steps === 3 && ["new", "on_track", "slipping", "slacking"].includes(a.playbook.standing.status)));
+  const nba = list.agents.find((a) => a.codename === "NBA_EXPERT")!;
+  assert.equal(nba.playbook.kind, "reviewer");
+  assert.ok(nba.playbook.no >= 4 && nba.playbook.history.length === nba.playbook.no - 1, "the history holds every earlier playbook");
+  assert.equal(list.agents.find((a) => a.codename === "QUANT")!.playbook.kind, "deterministic");
+
   // non-admins are refused
-  const denied = await route.PATCH(new NextRequest("http://x/api/agents", { method: "PATCH", headers: { "x-neonslip-owner": "wrandomvisitor01" }, body: JSON.stringify({ id: "scout-quant", prompt: "a prompt long enough to pass validation" }) }));
+  const denied = await route.PATCH(new NextRequest("http://x/api/agents", { method: "PATCH", headers: { "x-neonslip-owner": "wrandomvisitor01" }, body: JSON.stringify({ id: "expert-nba", prompt: "a prompt long enough to pass validation" }) }));
   assert.equal(denied.status, 403);
+  const deniedPost = await route.POST(new NextRequest("http://x/api/agents", { method: "POST", headers: { "x-neonslip-owner": "wrandomvisitor01" }, body: JSON.stringify({ id: "expert-nba" }) }));
+  assert.equal(deniedPost.status, 403);
 });

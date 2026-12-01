@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { asc } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 (globalThis as unknown as Record<string, unknown>).__arenaNextJsPostgresqlDb = drizzle(new PGlite());
 
 import { installFakeEspn, newState, type FakeState } from "./fake-espn";
 import { db } from "../src/db";
-import { forecasts, predictions, runs, userBets } from "../src/db/schema";
+import { agents, forecasts, predictions, runs, userBets } from "../src/db/schema";
 import { ensureSchema } from "../src/lib/schema";
 import { clearSlateCache, runPipeline } from "../src/lib/engine";
 import { dailyDates, etDate, runDailyJob } from "../src/lib/daily";
@@ -198,6 +198,34 @@ test("it grades what has finished — forecasts and bets — and grade:false lea
   assert.ok((res.graded.bets?.graded ?? 0) > 0, "and the bets too");
   assert.equal((await db.select().from(forecasts)).filter((f) => f.outcome === "pending").length, 0);
   assert.equal(res.forecastsStored, 0, "finished games are not forecast again");
+});
+
+test("when grading steps a slacking agent up its ladder, the job says so — it runs unattended", async () => {
+  await wipe();
+  const [r] = await db.insert(runs).values({ ownerId: OWNER, slateDate: D, sports: ["nba", "ufc", "dwcs"], markets: [], discipline: "standard", status: "running" }).returning();
+  await runPipeline(r.id, {}, OWNER, false);
+  const past = new Date(Date.now() - 4 * 3600_000);
+  await db.update(forecasts).set({ startTime: past });
+  await db.update(predictions).set({ startTime: past });
+  state.phase = "final";
+  clearSlateCache();
+  const where = and(eq(agents.ownerId, "house"), eq(agents.codename, "COMMISSIONER"));
+  const [before] = await db.select().from(agents).where(where);
+  // clearly below what its prices needed (12-28 against 22 expected), on a playbook that is 10 days old
+  await db.update(agents).set({ wins: 12, losses: 28, expWins: 22, expVar: 9.9, playbookStartedAt: new Date(Date.now() - 10 * 86_400_000) }).where(where);
+
+  const res = await runDailyJob({ dates: [D] });
+  assert.ok((res.graded?.bets?.graded ?? 0) > 0, "bets were graded");
+  assert.ok(res.warnings.some((w) => /1 agent playbook stepped up after grading: COMMISSIONER → step 1\/3/.test(w)), `warnings: ${JSON.stringify(res.warnings)}`);
+  const [after] = await db.select().from(agents).where(where);
+  assert.equal(after.playbookNo, before.playbookNo + 1);
+  assert.equal(after.ladderStep, 1);
+  assert.equal(after.playbookSource, "auto");
+  // …and the picks that were just graded were credited to the playbook they were RELEASED under, not the new one
+  assert.equal(after.wins + after.losses, 0, "the new playbook starts clean");
+  const [archived] = await db.execute(`select wins, losses from agent_playbooks where agent_key='council-commissioner' and owner_id='house' and no=${before.playbookNo}`).then((x) => x.rows as { wins: number; losses: number }[]);
+  assert.ok(archived.wins + archived.losses > 40, "the graded picks landed on the finished playbook's record");
+  await db.update(agents).set({ wins: 0, losses: 0, expWins: 0, expVar: 0 }).where(where);
 });
 
 test("one sport's outage skips that sport only — the rest still get their forecasts", async () => {
