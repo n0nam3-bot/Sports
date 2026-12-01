@@ -144,6 +144,13 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
     const bets = await within(gradePending(), left);
     const forecasts = await within(gradeForecasts(), deadline - Date.now());
     graded = { bets, forecasts };
+    // The job runs unattended, so a ladder step taken during its grading has to show up somewhere a person will look.
+    const moved = bets?.playbooks ?? [];
+    if (moved.length) {
+      warnings.push(
+        `${moved.length} agent playbook${moved.length === 1 ? "" : "s"} stepped up after grading: ${moved.map((m) => `${m.codename} → step ${m.step}/${m.steps} (${m.label})`).join("; ")}`,
+      );
+    }
   }
 
   return { ok: true, startedAt: new Date(started).toISOString(), elapsedMs: Date.now() - started, dates, slates, skipped, warnings, forecastsStored: stored, graded };

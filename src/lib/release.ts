@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.4.0",
-  name: "Market-Anchored Engine",
-  built: "2026-11-28",
+  version: "5.5.0",
+  name: "Playbook Lab",
+  built: "2026-11-30",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -17,6 +17,10 @@ export const RELEASE = {
     puckLineIntegrity: true,
     ledgerAwareReruns: true,
     forecastEveryGame: true,
+    // agents (5.5.0)
+    versionedPlaybooks: true,
+    playbookLadders: true,
+    honestAgentPrompts: true,
     // MMA
     mmaJointModel: true,
     mmaMoneyline: true,

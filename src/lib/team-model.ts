@@ -35,6 +35,7 @@ import {
 } from "./edge";
 import { bucketOf, fmtLine, fmtOdds, pct, type Candidate } from "./candidate";
 import { allowsCandidate, type MarketFilter } from "./markets";
+import { DEFAULT_KNOBS, type Knobs } from "./playbook";
 
 export interface SportParams {
   /** st. dev. of the final margin, in the sport's own units */
@@ -400,20 +401,20 @@ function clusterOf(category: BetCategory, grade: GradeSpec): string {
 const favors = (homePick: boolean, x: number): number => (homePick ? x : -x);
 
 /** Which independent signals back a pick on the HOME (true) or AWAY side. */
-function supporters(intel: GameIntel, homePick: boolean, sigma: number): string[] {
-  const min = 0.03 * sigma;
+function supporters(intel: GameIntel, homePick: boolean, sigma: number, knobs: Knobs = DEFAULT_KNOBS): string[] {
+  // Each scout backs a pick only when its nudge clears ITS threshold (3% of σ unless its playbook says stricter).
   const out: string[] = [];
-  if (favors(homePick, intel.predAdj) >= min) out.push("QUANT");
-  if (favors(homePick, intel.injAdj) >= min) out.push("MEDIC");
-  if (favors(homePick, intel.restAdj) >= min) out.push("CHRONO");
+  if (favors(homePick, intel.predAdj) >= knobs.tilt.QUANT * sigma) out.push("QUANT");
+  if (favors(homePick, intel.injAdj) >= knobs.tilt.MEDIC * sigma) out.push("MEDIC");
+  if (favors(homePick, intel.restAdj) >= knobs.tilt.CHRONO * sigma) out.push("CHRONO");
   return out;
 }
 
 const expertOf = (sport: string): string => `${sport.toUpperCase()}_EXPERT`;
 
 /** SHARP backs a pick when the book charges little vig on that side. */
-function priceQuality(price: number, fairSide: number | null): boolean {
-  return fairSide != null && impliedProb(price) - fairSide <= 0.02;
+function priceQuality(price: number, fairSide: number | null, knobs: Knobs = DEFAULT_KNOBS): boolean {
+  return fairSide != null && impliedProb(price) - fairSide <= knobs.maxVig;
 }
 
 export interface TeamEval {
@@ -458,7 +459,7 @@ export function forecastTeam(g: GameInfo, intel: GameIntel): GameForecast | null
   };
 }
 
-export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () => number): TeamEval {
+export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () => number, knobs: Knobs = DEFAULT_KNOBS): TeamEval {
   const intel = readGame(g);
   const skipped: string[] = [];
   const cands: Candidate[] = [];
@@ -490,8 +491,8 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
     const home = best.side === "home";
     const team = home ? g.home : g.away;
     const myLine = home ? line : -line;
-    const sup = supporters(intel, home, P.sigmaMargin);
-    const sharp = priceQuality(best.price, best.mp) ? ["SHARP"] : [];
+    const sup = supporters(intel, home, P.sigmaMargin, knobs);
+    const sharp = priceQuality(best.price, best.mp, knobs) ? ["SHARP"] : [];
     cands.push(
       build({
         g, nextId, category: "spread",
@@ -527,8 +528,8 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
         const best = eligible.reduce((x, y) => (y.ev > x.ev ? y : x));
         const home = best.side === "home";
         const team = home ? g.home : g.away;
-        const sup = supporters(intel, home, P.sigmaMargin);
-        const sharp = priceQuality(best.price, best.mp) ? ["SHARP"] : [];
+        const sup = supporters(intel, home, P.sigmaMargin, knobs);
+        const sharp = priceQuality(best.price, best.mp, knobs) ? ["SHARP"] : [];
         cands.push(
           build({
             g, nextId, category: "moneyline",
@@ -560,8 +561,8 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
     const best = sides.reduce((x, y) => (y.ev > x.ev ? y : x));
     const over = best.side === "over";
     // injuries are the only total signal we have; supports the under
-    const medic = !over && intel.dt <= -0.03 * P.sigmaTotal ? ["MEDIC"] : [];
-    const sharp = priceQuality(best.price, best.mp) ? ["SHARP"] : [];
+    const medic = !over && intel.dt <= -knobs.tilt.MEDIC * P.sigmaTotal ? ["MEDIC"] : [];
+    const sharp = priceQuality(best.price, best.mp, knobs) ? ["SHARP"] : [];
     cands.push(
       build({
         g, nextId, category: "total",
@@ -577,7 +578,7 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
   }
 
   // ---------------- derived markets (explicit opt-in only) ----------------
-  derivedCandidates(g, filter, nextId, intel, cands);
+  derivedCandidates(g, filter, nextId, intel, cands, knobs);
 
   return { cands, intel, skipped };
 }
@@ -625,6 +626,7 @@ function derivedCandidates(
   nextId: () => number,
   intel: GameIntel,
   out: Candidate[],
+  knobs: Knobs = DEFAULT_KNOBS,
 ): void {
   const P = PARAMS[g.sport];
   const o = g.odds;
@@ -642,7 +644,7 @@ function derivedCandidates(
       const pOver = shiftProb(0.5, d, P.sigmaTotal * 0.72);
       const over = pOver >= 0.5;
       const p = over ? pOver : 1 - pOver;
-      const sup = supporters(intel, side === "home" ? over : !over, P.sigmaMargin);
+      const sup = supporters(intel, side === "home" ? over : !over, P.sigmaMargin, knobs);
       out.push(
         modelPriced(g, nextId, "team_total", {
           pick: `${team.name} team total ${over ? "over" : "under"} ${tt}`,
@@ -692,7 +694,7 @@ function derivedCandidates(
       const p = home ? pHome : 1 - pHome;
       const team = home ? g.home : g.away;
       const line = home ? halfSpread : -halfSpread;
-      const sup = supporters(intel, home, P.sigmaMargin);
+      const sup = supporters(intel, home, P.sigmaMargin, knobs);
       out.push(
         modelPriced(g, nextId, "1h_spread", {
           pick: `${team.name} 1st half ${line > 0 ? "+" : ""}${line}`,

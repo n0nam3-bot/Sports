@@ -25,6 +25,7 @@ import { allowsCandidate, mmaMarketKey, type MarketFilter } from "./markets";
 import { DISCIPLINES, type Discipline } from "./discipline";
 import { bucketOf, fmtOdds, pct, type Candidate } from "./candidate";
 import { clamp, devigTwoWay, evPerUnit, fairAmerican, minAcceptableAmerican } from "./edge";
+import { DEFAULT_KNOBS, type Knobs } from "./playbook";
 import {
   buildMmaModel,
   halfLine,
@@ -171,6 +172,7 @@ export function evaluateBout(
   filter: MarketFilter,
   nextId: () => number,
   discipline: Discipline,
+  knobs: Knobs = DEFAULT_KNOBS,
 ): MmaEval {
   const c = g.combat;
   const out: MmaEval = { cands: [], skipped: [] };
@@ -210,7 +212,8 @@ export function evaluateBout(
     const key = mmaMarketKey(mma);
     const category = CATEGORY_OF[mma.kind];
     if (!allowsCandidate(filter, category, undefined, key)) return;
-    if (p < floor(kind) || p > P_MAX) return;
+    // MMA_EXPERT's playbook may lift every floor (never lower it): with no price to test, the floor is the bar.
+    if (p < floor(kind) + knobs.probLift || p > P_MAX) return;
     if (p - pBase < cfg.minDeviation) return;
     const minOdds = minAcceptableAmerican(p, CUSHION);
     const fair = fairAmerican(p);

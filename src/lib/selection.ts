@@ -20,6 +20,7 @@ import { stakeUnits } from "./edge";
 import { COMBAT_CATEGORIES } from "./markets";
 import { PARAMS } from "./team-model";
 import type { BucketHealth } from "./health";
+import { capFor, DEFAULT_KNOBS, surchargeFor, type Knobs } from "./playbook";
 
 const NEUTRAL: BucketHealth = {
   n: 0, wins: 0, expected: 0, z: 0, status: "new", stakeMult: 1, evBump: 0, note: "no history yet",
@@ -57,6 +58,8 @@ export interface SelectInput {
   globalBump?: number;
   /** picks allowed per game/bout (default 2) */
   perGameMax?: number;
+  /** the settings each agent's current playbook puts in force (built-in when omitted) */
+  knobs?: Knobs;
 }
 
 export interface Rejected {
@@ -105,7 +108,7 @@ export function contradicts(a: { grade: GradeSpec }, b: { grade: GradeSpec }): b
   return false;
 }
 
-function gate(c: Candidate, cfg: DisciplineConfig, h: BucketHealth, globalBump: number): string | null {
+function gate(c: Candidate, cfg: DisciplineConfig, h: BucketHealth, globalBump: number, knobs: Knobs): string | null {
   if (c.vetoed) return `vetoed — ${c.vetoed}`;
   if (h.status === "frozen") return `${c.bucket} paused (${h.note})`;
 
@@ -117,7 +120,8 @@ function gate(c: Candidate, cfg: DisciplineConfig, h: BucketHealth, globalBump: 
   }
 
   const sportBump = PARAMS[c.game.sport]?.evBump ?? 0.01;
-  const need = cfg.minEv + sportBump + h.evBump + globalBump + (isDerived(c) ? 0.01 : 0);
+  // + the largest surcharge among the agents that back this pick (0 unless one of them has been stepped up)
+  const need = cfg.minEv + sportBump + h.evBump + globalBump + (isDerived(c) ? 0.01 : 0) + surchargeFor(c, h, knobs);
   if (c.ev < need) return `EV ${(c.ev * 100).toFixed(1)}% is under the ${(need * 100).toFixed(1)}% needed`;
   if (isDerived(c) && c.modelProb < 0.57) return "probability too low for a market with no posted line";
   if (!isDerived(c) && c.agree < cfg.minAgree) {
@@ -126,13 +130,14 @@ function gate(c: Candidate, cfg: DisciplineConfig, h: BucketHealth, globalBump: 
   return null;
 }
 
-export function sizeOf(c: Candidate, h: BucketHealth = NEUTRAL): number {
+export function sizeOf(c: Candidate, h: BucketHealth = NEUTRAL, knobs: Knobs = DEFAULT_KNOBS): number {
   return stakeUnits({
     pWin: c.modelProb,
     american: c.odds,
     pPush: c.pPush,
     uncertainty: c.trust * h.stakeMult,
-    maxUnits: c.priceSource === "model" ? MAX_UNITS_MODEL : MAX_UNITS_BOOK,
+    // RISK's playbook may shrink the ceilings (on the quarter-unit grid); built-in is 2u posted-line / 1u model-priced
+    maxUnits: capFor(c.priceSource === "model" ? MAX_UNITS_MODEL : MAX_UNITS_BOOK, knobs.capScale),
   });
 }
 
@@ -141,17 +146,18 @@ export function selectCard(input: SelectInput): SelectResult {
   const health = input.health ?? new Map<string, BucketHealth>();
   const globalBump = input.globalBump ?? 0;
   const perGameMax = input.perGameMax ?? 2;
+  const knobs = input.knobs ?? DEFAULT_KNOBS;
   const rejected: Rejected[] = [];
   const eligible: Candidate[] = [];
 
   for (const c of input.cands) {
     const h = health.get(c.bucket) ?? NEUTRAL;
-    const why = gate(c, cfg, h, globalBump);
+    const why = gate(c, cfg, h, globalBump, knobs);
     if (why) {
       rejected.push({ c, reason: why });
       continue;
     }
-    const units = sizeOf(c, h);
+    const units = sizeOf(c, h, knobs);
     if (units <= 0) {
       rejected.push({ c, reason: "edge too thin for even the minimum ticket" });
       continue;

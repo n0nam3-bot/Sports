@@ -207,5 +207,48 @@ async function runBootstrap(): Promise<void> {
     await db.execute(sql`
       CREATE INDEX IF NOT EXISTS "forecasts_pending_idx" ON "forecasts" ("outcome", "start_time");
     `);
+    // ---- v5.5.0: playbooks — every agent's record belongs to the playbook it was earned under ----
+    for (const col of [
+      `"voids" integer NOT NULL DEFAULT 0`,
+      `"playbook_no" integer NOT NULL DEFAULT 1`,
+      `"playbook_started_at" timestamp with time zone NOT NULL DEFAULT now()`,
+      `"playbook_source" text NOT NULL DEFAULT 'builtin'`,
+      `"playbook_note" text NOT NULL DEFAULT ''`,
+      `"ladder_step" integer NOT NULL DEFAULT 0`,
+      `"params" jsonb NOT NULL DEFAULT '{}'::jsonb`,
+      `"exp_wins" real NOT NULL DEFAULT 0`,
+      `"exp_var" real NOT NULL DEFAULT 0`,
+    ]) {
+      await db.execute(sql.raw(`ALTER TABLE "agents" ADD COLUMN IF NOT EXISTS ${col}`));
+    }
+    await db.execute(sql`
+      ALTER TABLE "predictions" ADD COLUMN IF NOT EXISTS "playbooks" jsonb NOT NULL DEFAULT '{}'::jsonb;
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "agent_playbooks" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "owner_id" text DEFAULT 'house' NOT NULL,
+        "agent_key" text NOT NULL,
+        "no" integer NOT NULL,
+        "source" text DEFAULT 'builtin' NOT NULL,
+        "note" text DEFAULT '' NOT NULL,
+        "prompt" text DEFAULT '' NOT NULL,
+        "params" jsonb DEFAULT '{}'::jsonb NOT NULL,
+        "ladder_step" integer DEFAULT 0 NOT NULL,
+        "started_at" timestamp with time zone NOT NULL,
+        "ended_at" timestamp with time zone,
+        "wins" integer DEFAULT 0 NOT NULL,
+        "losses" integer DEFAULT 0 NOT NULL,
+        "pushes" integer DEFAULT 0 NOT NULL,
+        "voids" integer DEFAULT 0 NOT NULL,
+        "exp_wins" real DEFAULT 0 NOT NULL,
+        "exp_var" real DEFAULT 0 NOT NULL,
+        "rating_end" real
+      )
+    `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "agent_playbooks_owner_key_no_idx"
+        ON "agent_playbooks" ("owner_id", "agent_key", "no");
+    `);
   }
 }

@@ -10,7 +10,7 @@ import {
   type TraceEntry,
 } from "@/db/schema";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
-import { ensureAgentsSeeded, settleAgentRatings, type GradedForRating } from "./agents";
+import { ensureAgentsSeeded, reviewPlaybooks, settleAgentRatings, type GradedForRating, type PlaybookChange } from "./agents";
 import { clusterFor, fmtOdds, pct, type Candidate } from "./candidate";
 import { DISCIPLINES, disciplineOf, type Discipline } from "./discipline";
 import {
@@ -38,6 +38,7 @@ import { applyReviews, collectReviews, type ReviewJob, type SourcedReview } from
 import { ensureSchema } from "./schema";
 import { MAX_UNITS_BOOK, MAX_UNITS_MODEL, nearMisses, selectCard, sizeOf } from "./selection";
 import { evaluateTeamGame, forecastTeam, type GameIntel } from "./team-model";
+import { backersOf, capFor, DEFAULT_KNOBS, knobsFrom, type Knobs } from "./playbook";
 
 export const revalidate = 0;
 
@@ -169,22 +170,30 @@ const slotKeyOf = (c: Candidate): string => `${c.game.sport}:${c.game.eventId}:$
 
 const COMBAT_SPORTS = new Set(["ufc", "dwcs", "pfl"]);
 const expertKey = (sport: string): string => (COMBAT_SPORTS.has(sport) ? "expert-mma" : `expert-${sport}`);
-const maxUnitsFor = (c: Candidate): number => (c.priceSource === "model" ? MAX_UNITS_MODEL : MAX_UNITS_BOOK);
+const maxUnitsFor = (c: Candidate, knobs: Knobs = DEFAULT_KNOBS): number =>
+  capFor(c.priceSource === "model" ? MAX_UNITS_MODEL : MAX_UNITS_BOOK, knobs.capScale);
 
 /**
  * Credit only the agents that actually backed a pick, so each builds its own
  * record. (The old code stamped five council agents on every pick, which made
  * their ratings move in lockstep and say nothing.)
  */
-export function stampAgents(c: Candidate, health: BucketHealth): string[] {
-  const out = new Set<string>(c.signals);
-  out.add("COMMISSIONER"); // the card's record is the commissioner's record
-  if (c.agree >= 2) out.add("STRATEGA"); // convergence of independent signals
-  if (c.odds > 0 || c.modelProb < 0.5) out.add("CONTRARIAN"); // plus-money / underdog angles
-  const capped = (c.finalUnits ?? 0) >= maxUnitsFor(c) - 1e-9;
+export function stampAgents(c: Candidate, health: BucketHealth, knobs: Knobs = DEFAULT_KNOBS): string[] {
+  // Who backs a pick is defined once (playbook.ts) and also decides whose surcharge applies at the gate.
+  const backers = backersOf(c, health);
+  const informed = backers.delete("HISTORIAN"); // kept last, as it always has been
+  const out = new Set<string>(backers);
+  const capped = (c.finalUnits ?? 0) >= maxUnitsFor(c, knobs) - 1e-9;
   if (capped || health.stakeMult < 1) out.add("RISK"); // RISK actively limited this stake
-  if (health.n >= 20) out.add("HISTORIAN"); // a measured track record informed the decision
+  if (informed) out.add("HISTORIAN"); // a measured track record informed the decision
   return [...out];
+}
+
+/** The playbook each backing agent is running right now, recorded on the pick so its result is credited to that playbook. */
+export function stampPlaybooks(signals: string[], nos: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of signals) if (nos[s] != null) out[s] = nos[s];
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -236,6 +245,9 @@ export async function runPipeline(
   await ensureAgentsSeeded(HOUSE);
   const roster = await db.select().from(agents).where(eq(agents.ownerId, HOUSE));
   const agentRow = (key: string) => roster.find((a) => a.codename === key || a.agentKey === key);
+  // The settings each agent's CURRENT playbook puts in force (built-in unless a slacking agent was stepped up).
+  const knobs = knobsFrom(roster);
+  const playbookNos = Object.fromEntries(roster.map((a) => [a.codename, a.playbookNo]));
   const llmReady = !!targetFor("scout-quant", keys, llmEnabled);
   const mode = llmReady ? "llm" : "heuristic";
 
@@ -305,11 +317,11 @@ export async function runPipeline(
     const bouts = pre.filter((g) => g.combat);
     for (const g of pre) {
       if (g.combat) {
-        const r = evaluateBout(g, filter, nextId, discipline);
+        const r = evaluateBout(g, filter, nextId, discipline, knobs);
         all.push(...r.cands);
         skippedNotes.push(...r.skipped);
       } else {
-        const r = evaluateTeamGame(g, filter, nextId);
+        const r = evaluateTeamGame(g, filter, nextId, knobs);
         all.push(...r.cands);
         skippedNotes.push(...r.skipped);
         intels.push({ g, intel: r.intel });
@@ -343,7 +355,7 @@ export async function runPipeline(
     // ---------------- Layer 3a: track-record gate ----------------
     let health: HealthReport;
     try {
-      health = await loadHealth();
+      health = await loadHealth(28, knobs);
     } catch {
       health = { buckets: new Map(), globalBump: 0, overall: { ...NEUTRAL } };
     }
@@ -358,7 +370,7 @@ export async function runPipeline(
 
     // ---------------- Layer 2: bounded LLM review (optional) ----------------
     const perGameMax = filter.mixed ? 2 : 3;
-    const common = { discipline, health: health.buckets, globalBump: health.globalBump, perGameMax };
+    const common = { discipline, health: health.buckets, globalBump: health.globalBump, perGameMax, knobs };
 
     // ---- What is already on the ledger for this slate? ----
     // Picks released by an earlier run (anyone's: the ledger is shared) must not compete for this
@@ -459,7 +471,7 @@ export async function runPipeline(
 
     for (const c of card) {
       const h = health.buckets.get(c.bucket) ?? NEUTRAL;
-      c.signals = stampAgents(c, h);
+      c.signals = stampAgents(c, h, knobs);
     }
 
     const priced = intels.filter((x) => x.intel.usable).length + bouts.length;
@@ -518,7 +530,7 @@ export async function runPipeline(
       noPlay: card.length === 0 && standing.length === 0,
       leans: leans.length, funnel,
     };
-    await finishRun(runId, ownerId, run.slateDate, decision, card, health.buckets, leans, standing);
+    await finishRun(runId, ownerId, run.slateDate, decision, card, health.buckets, leans, standing, knobs, playbookNos);
   } catch (err) {
     await trace(runId, {
       layer: "system",
@@ -571,6 +583,8 @@ async function finishRun(
   health: Map<string, BucketHealth>,
   leans: Candidate[] = [],
   standing: LedgerPick[] = [],
+  knobs: Knobs = DEFAULT_KNOBS,
+  playbookNos: Record<string, number> = {},
 ): Promise<void> {
   // Picks from earlier runs that the council still endorses: acknowledged, never re-inserted.
   const repeats: NonNullable<CouncilDecision["repeats"]> = standing.map((r) => ({
@@ -615,7 +629,7 @@ async function finishRun(
         lineLabel: c.lineLabel,
         odds: c.odds,
         // a lean carries NO suggested stake; that zero is also how every screen recognises one
-        units: isLean ? 0 : (c.finalUnits ?? sizeOf(c, health.get(c.bucket) ?? NEUTRAL)),
+        units: isLean ? 0 : (c.finalUnits ?? sizeOf(c, health.get(c.bucket) ?? NEUTRAL, knobs)),
         // v5: confidence is the estimated WIN PROBABILITY (%), edge is EV per unit (%)
         confidence: Math.round(c.modelProb * 1000) / 10,
         edge: Math.round(c.ev * 1000) / 10,
@@ -625,6 +639,7 @@ async function finishRun(
         minPrice: c.minOdds,
         engineVersion: ENGINE_VERSION,
         agents: c.signals,
+        playbooks: stampPlaybooks(c.signals, playbookNos),
         reasoning: `${isLean ? "LEAN — below the bar, no stake suggested. " : ""}${c.discount ? `${c.thesis} Reviewers: ${c.discount}` : c.thesis}`,
         grade: c.grade,
         outcome: "pending",
@@ -758,6 +773,8 @@ export async function gradePending(): Promise<{
   losses: number;
   pushes: number;
   voided: number;
+  /** present only when grading moved a slacking agent up its ladder */
+  playbooks?: PlaybookChange[];
 }> {
   await ensureSchema();
   const pending = await db
@@ -766,7 +783,7 @@ export async function gradePending(): Promise<{
     .where(and(eq(predictions.outcome, "pending"), lt(predictions.startTime, new Date(Date.now() - 45 * 60_000))))
     .orderBy(asc(predictions.id))
     .limit(250);
-  const result = { graded: 0, wins: 0, losses: 0, pushes: 0, voided: 0 };
+  const result: Awaited<ReturnType<typeof gradePending>> = { graded: 0, wins: 0, losses: 0, pushes: 0, voided: 0 };
   if (!pending.length) return result;
 
   const finalsCache = new Map<string, FinalScore[]>();
@@ -781,17 +798,24 @@ export async function gradePending(): Promise<{
       .update(predictions)
       .set({ outcome, finalScore, gradedAt: new Date() })
       .where(eq(predictions.id, p.id));
+    // Only the canonical row of a wager credits agents (duplicates are never inserted), and a
+    // lean (no stake) is a shadow pick: it must not move anyone's rating or record. A void is counted
+    // on the playbook's record (so the card shows it) but never in the rating.
+    const credit = (): void => {
+      if (p.units > 0) {
+        creditList.push({ agents: p.agents, outcome, modelProb: p.modelProb, confidence: p.confidence, odds: p.odds, playbooks: p.playbooks });
+      }
+    };
     if (outcome === "void") {
       result.voided++;
+      credit();
       return;
     }
     result.graded++;
     if (outcome === "win") result.wins++;
     else if (outcome === "loss") result.losses++;
     else result.pushes++;
-    // Only the canonical row of a wager credits agents (duplicates are never inserted), and a
-    // lean (no stake) is a shadow pick: it must not move anyone's rating.
-    if (p.units > 0) creditList.push({ agents: p.agents, outcome, modelProb: p.modelProb, confidence: p.confidence });
+    credit();
   };
 
   const ageDays = (p: (typeof pending)[number]): number =>
@@ -856,8 +880,15 @@ export async function gradePending(): Promise<{
     }
   }
 
-  // settle agent ratings afterwards
+  // settle agent ratings and playbook records afterwards
   await settleAgentRatings(creditList);
+  // A slacking agent steps up its ladder — best-effort: grading must never fail because of it.
+  try {
+    const moved = await reviewPlaybooks();
+    if (moved.length) result.playbooks = moved;
+  } catch {
+    /* the next grading pass looks again */
+  }
   return result;
 }
 

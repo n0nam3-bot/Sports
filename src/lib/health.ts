@@ -27,6 +27,7 @@ import { predictions } from "@/db/schema";
 import { ensureSchema } from "./schema";
 import { impliedProb } from "./edge";
 import { bucketOf } from "./candidate";
+import { DEFAULT_KNOBS } from "./playbook";
 
 export interface HealthRow {
   sport: string;
@@ -76,13 +77,20 @@ export function zScore(rows: { outcome: string; odds: number }[]): {
   return { n, wins, expected, z };
 }
 
-function judge(rows: HealthRow[]): BucketHealth {
+/** HISTORIAN's two thresholds. The built-in values are COLD_Z / FREEZE_Z; its playbook may move them toward zero (stricter), never away. */
+export interface HealthThresholds {
+  coldZ: number;
+  frozenZ: number;
+}
+const BUILT_IN_THRESHOLDS: HealthThresholds = { coldZ: COLD_Z, frozenZ: FREEZE_Z };
+
+function judge(rows: HealthRow[], t: HealthThresholds = BUILT_IN_THRESHOLDS): BucketHealth {
   const { n, wins, expected, z } = zScore(rows);
   const base = { n, wins, expected: Math.round(expected * 10) / 10, z: Math.round(z * 100) / 100 };
   if (n < MIN_BETS_TO_JUDGE) {
     return { ...base, status: "new", stakeMult: 1, evBump: 0, note: `${n} graded — too few to judge` };
   }
-  if (n >= MIN_BETS_TO_FREEZE && z <= FREEZE_Z) {
+  if (n >= MIN_BETS_TO_FREEZE && z <= t.frozenZ) {
     return {
       ...base,
       status: "frozen",
@@ -91,7 +99,7 @@ function judge(rows: HealthRow[]): BucketHealth {
       note: `${wins}-${n - wins} vs ${expected.toFixed(1)} expected (z ${z.toFixed(1)}) — paused until results improve`,
     };
   }
-  if (z <= COLD_Z) {
+  if (z <= t.coldZ) {
     return {
       ...base,
       status: "cold",
@@ -111,7 +119,7 @@ export interface HealthReport {
 }
 
 /** Pure: turn graded rows into per-bucket verdicts. */
-export function computeHealth(rows: HealthRow[]): HealthReport {
+export function computeHealth(rows: HealthRow[], t: HealthThresholds = BUILT_IN_THRESHOLDS): HealthReport {
   const groups = new Map<string, HealthRow[]>();
   for (const r of rows) {
     const key = bucketOf(r.sport, r.category);
@@ -120,8 +128,8 @@ export function computeHealth(rows: HealthRow[]): HealthReport {
     else groups.set(key, [r]);
   }
   const buckets = new Map<string, BucketHealth>();
-  for (const [key, list] of groups) buckets.set(key, judge(list));
-  const overall = judge(rows);
+  for (const [key, list] of groups) buckets.set(key, judge(list, t));
+  const overall = judge(rows, t);
   const globalBump = overall.n >= 40 && overall.z <= -1.5 ? 0.01 : 0;
   return { buckets, globalBump, overall };
 }
@@ -141,7 +149,7 @@ export const NEUTRAL: BucketHealth = {
  * Load the recent graded picks released by the current engine (v5+).
  * Older engines are excluded on purpose: the new engine earns its own record.
  */
-export async function loadHealth(days = 28): Promise<HealthReport> {
+export async function loadHealth(days = 28, knobs: HealthThresholds = DEFAULT_KNOBS): Promise<HealthReport> {
   await ensureSchema();
   const cutoff = new Date(Date.now() - days * 86_400_000).toLocaleDateString("en-CA", {
     timeZone: "America/New_York",
@@ -164,5 +172,5 @@ export async function loadHealth(days = 28): Promise<HealthReport> {
     )
     .orderBy(desc(predictions.id))
     .limit(800);
-  return computeHealth(rows);
+  return computeHealth(rows, { coldZ: knobs.coldZ, frozenZ: knobs.frozenZ });
 }
