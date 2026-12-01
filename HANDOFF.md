@@ -7,10 +7,10 @@
 |---|---|
 | **Project** | NEONSLIP — an agent-cluster sports-betting intelligence app (Next.js 16 · React 19 · Tailwind 4 · PostgreSQL + Drizzle · TypeScript) |
 | **Repo** | https://github.com/n0nam3-bot/Sports (public, single branch `main`) |
-| **Release** | v5.4.0 "Market-Anchored Engine" (`src/lib/release.ts`, built 2026-11-28) · engine v5 · playbook v5 |
-| **Handoff written / last updated** | 2026-11-23 / 2026-11-28 |
-| **Base commit** | `d3a9bf6` (2026-11-27 15:41 ET) — HEAD when v5.4.0 was built: the uploaded v5.3.0. The last commit that changed *application code* before that upload is `ba40a22` (2026-11-11). The v5.4.0 changes are the §22 entry dated 2026-11-28: they reach git when the owner uploads that zip |
-| **Health at v5.4.0** | tests **202 / 202 pass** (~80 s) · `tsc` clean (app and tests) · `next build` OK · lint **4 errors + 1 warning**, unchanged (K-04) · the new screens were rendered from real API payloads in a simulated DOM (§15) — **not** seen in a browser · **nothing has run on a real Vercel deployment or against real ESPN** · one intermittent full-suite failure seen once, not reproduced (K-17) |
+| **Release** | v5.5.0 "Playbook Lab" (`src/lib/release.ts`, built 2026-11-30) · engine v5 · playbook v6 |
+| **Handoff written / last updated** | 2026-11-23 / 2026-11-30 |
+| **Base commit** | `c92e7af` (2026-11-29 07:13 ET) — HEAD when v5.5.0 was built: the uploaded v5.4.0 (seven upload commits that morning, `33ad0a0` … `c92e7af`; `c92e7af` is also the last commit that changed *application code*). The v5.5.0 changes are the §22 entry dated 2026-11-30: they reach git when the owner uploads that zip |
+| **Health at v5.5.0** | tests **257 / 257 pass** (~105 s) · `tsc` clean (app and tests) · `next build` OK · lint **4 errors + 1 warning**, unchanged (K-04) · the Roster tab was rendered from the real `/api/agents` payload in a simulated DOM (27 checks, 23 of which fail against the old view) — **not** seen in a browser · each of 12 deliberate breakages of the new behaviour was caught by a test (§15) · **nothing has run on a real Vercel deployment or against real ESPN** · one intermittent full-suite failure seen once in an earlier session, not reproduced (K-17) |
 | **Verified with** | Node 22.23.5 / npm 10.9.9 (`package.json` has no `engines` pin). Fake ESPN only — **live ESPN and the live deployment were not reachable** from the verification sandbox |
 
 **Staleness check — do this first.** Run `git log --stat <base commit>..HEAD`. The commits after the base should match the newest entries in §22 (the owner's uploads of earlier zips; ignore commits that only touch `HANDOFF.md` / `README.md`). Anything else is **unrecorded work**: read it and update this file *before* relying on it. Also ask the owner whether the last zip delivered (by you or an earlier chat) has been uploaded — if not, have them attach it, otherwise you build on stale code and your whole-file delivery can overwrite theirs.
@@ -67,14 +67,14 @@ If the clone fails, ask me to attach or paste the file.
 These are the rules that, if broken, cause real damage. Everything else in this file is detail.
 
 1. **Read first, verify second.** Read this file, then confirm what you rely on against the code. Code wins; then fix the doc.
-2. **Passing is a valid result — and a forecast for every game is not a bet on every game.** Never force picks, pad a card, or lower a bar silently. Any change that makes the engine release *more* picks needs the owner's explicit OK and a changelog entry. Forecasts (§10) are predictions with no stake; never turn one into a bet by itself, and never let the Scoreboard claim skill the numbers don't show.
+2. **Passing is a valid result — and a forecast for every game is not a bet on every game.** Never force picks, pad a card, or lower a bar silently. Any change that makes the engine release *more* picks needs the owner's explicit OK and a changelog entry — and an automatic playbook step may only *raise* a bar, never lower one; nothing stored in the database may be looser than built-in (`cleanParams`, §7). Forecasts (§10) are predictions with no stake; never turn one into a bet by itself, and never let the Scoreboard claim skill the numbers don't show.
 3. **Deliver one zip of complete files, never patch scripts.** The owner uploads through the GitHub web UI (every one of the 371 commits is "Add files via upload"). Put every changed file **in full**, at its **full repo path** (e.g. `src/lib/engine.ts`), in **one zip together with the current `HANDOFF.md`**; list the changed files in your message and keep that set small. Never write `patch_*.py` / `fix_*.py`-style scripts: 23 stale ones sit in the repo root today (K-02) and several would damage the current code if run.
 4. **Verify before delivering.** In a sandbox run the checks in §1. "Tests pass" must mean *you ran them*. If you could not run something, say so plainly. Don't add new lint errors (4 pre-existing).
 5. **The schema lives in two places.** `src/db/schema.ts` (Drizzle) **and** `src/lib/schema.ts` (`ensureSchema()`, raw idempotent SQL). Change both, additively only (`ADD COLUMN IF NOT EXISTS`), and cover it in `tests/schema-upgrade.test.ts`. The owner runs no migrations — the app upgrades the database itself on first request.
 6. **Secrets and identity.** LLM keys travel only in the `x-neonslip-keys` header for one request — never store or log them. Never serialise `ownerId` (a workspace id is a credential): use `scrub()`. Never expose server env keys. `CRON_SECRET` is a credential too: never log or echo it, and keep `/api/cron/daily` fail-closed (503 when neither `CRON_SECRET` nor `ADMIN_OWNER_ID` is set).
 7. **A lean is `units === 0`.** That zero is how every screen and query recognises a lean. A play must never have 0 units; a lean must never have more. Leans never touch the record, P/L, agent ratings or track-record gating.
 8. **One wager = one ledger row.** Identity is `dedupeKey` (§11). Never insert a clone; never count a wager twice in any record.
-9. **Don't casually bump `PROMPT_VERSION`** (`src/lib/agents.ts`) — it archives and **resets every agent's rating and W-L record**. Bump `ENGINE_VERSION` only for a deliberate new engine (health gating reads `engine_version >= 5`).
+9. **Don't casually bump `PROMPT_VERSION`** (`src/lib/roster.ts`) — it **archives every agent's current playbook** (with the record it earned, in `agent_playbooks`) and starts the built-in one at 0-0, which also **undoes any automatic ladder steps** (§7). Bump `ENGINE_VERSION` only for a deliberate new engine (health gating reads `engine_version >= 5`).
 10. **Update this file with every delivery** — a chat's end is invisible to you, so don't wait for it. Refresh §17 Where we left off, §18 Known issues, §19 Roadmap and add a §22 Changelog entry, and put the **complete** file (not a diff) in the same zip as the code.
 
 ---
@@ -88,7 +88,7 @@ These are the rules that, if broken, cause real damage. Everything else in this 
 
    ```bash
    npm install
-   npm test                  # 202 tests, ~80 s — in-memory Postgres (PGlite) + a fake ESPN
+   npm test                  # 257 tests, ~105 s — in-memory Postgres (PGlite) + a fake ESPN
    npm run typecheck         # app only
    npm run typecheck:tests   # app + tests
    npx next build            # needs no DATABASE_URL
@@ -127,7 +127,8 @@ Refresh §17 (where we left off), §18 (known issues), §19 (roadmap), add a §2
 | Question | Why it matters |
 |---|---|
 | Live URL and host (Vercel or Render?) | Function time limits (§16) and how `/api/runs` executes |
-| Is `ADMIN_OWNER_ID` set, and to which workspace id? | Unlocks prompt edit / reset in the Roster tab (§13) |
+| Is `ADMIN_OWNER_ID` set, and to which workspace id? | Unlocks reviewer-prompt edit, reset and restore in the Roster tab (§13) |
+| Is `PLAYBOOK_AUTO` left at its default (on)? | Whether a slacking agent steps up its ladder by itself (§7); `off` keeps the history and warnings but stops the automatic steps |
 | Are any server-side LLM keys set (`GEMINI_API_KEY` etc.)? | If so, *any* visitor's run spends that quota (K-09) |
 | Is the site private or shared with other people? | Decides how much K-09 (unauthenticated endpoints) matters |
 | Which roadmap items matter most? | §19 is reconstructed from the repo — priorities are the owner's call |
@@ -163,7 +164,7 @@ src/app/
   api/forecasts/        GET   the day's forecasts — a prediction for every priced game
   api/scoreboard/       GET   how good the forecasts are: Brier, vs the market, calibration (+ lastForecastAt heartbeat)
   api/cron/daily/       GET|POST the daily job: forecast every upcoming game, grade what finished (secret- or admin-protected)
-  api/agents/           GET roster · PATCH edit prompt (admin) · POST reset to built-in playbook (admin)
+  api/agents/           GET roster + each agent's playbook · PATCH hand-tune a reviewer's prompt (admin) · POST reset to built-in, or {restore: n} (admin)
   api/bets/             GET/POST/PATCH/DELETE personal tracker (needs a workspace id) · GET ?format=csv
   api/keys/test/        POST  probe the visitor's own LLM keys
   api/setup/            GET/POST  create tables + seed roster
@@ -175,7 +176,7 @@ src/components/
   ledger.ts             Ledger-vs-Log rules (pure, tested): runKind · isLogRun · splitRuns · ledgerCount
   forecast-panel.tsx    War Room "All Games // forecast": every game's prediction beside the market's
   scoreboard-view.tsx   the "Scoreboard" tab (+ the admin's "run the daily job now")
-  agents-view.tsx       the "Agent Roster" tab (+ admin buttons)
+  agents-view.tsx       the "Agent Roster" tab: per-agent playbook record (W-L-P, voids, win %), standing, next rung, history (+ admin buttons)
   my-bets-view.tsx · bet-control.tsx    personal tracker UI
   keys-modal.tsx · keys.ts              BYO-AI key vault, workspace id, fetch wrappers
   types.ts              client-side mirror of the API types (no server imports; one type-only import from lib/forecast)
@@ -199,12 +200,14 @@ src/lib/
   health.ts        track-record gating (z-test per market bucket)
   review.ts        bounded LLM-review rules
   llm.ts           provider router + the x-neonslip-keys header
-  agents.ts        roster definitions, seeding/upgrade, Elo-style ratings, playbook reset
+  roster.ts        the 17 agents as pure data: honest specs / real prompts, the ladders; PROMPT_VERSION lives here
+  playbook.ts      pure: standing (z-test), upgrade decision, the settings the engine reads ("knobs"), who backs a pick
+  agents.ts        playbooks in the database: seeding/upgrade, start · hand-tune · reset · restore, credit at grading, automatic ladder steps, the Roster report
   grading.ts       pure settlement of team + MMA bets
   bets.ts          personal-tracker logic
   schema.ts        ensureSchema(): idempotent DDL bootstrap
   owner.ts · scrub.ts · release.ts
-tests/             16 test files, 202 tests, fake ESPN, helpers (§15)
+tests/             18 test files, 257 tests, fake ESPN, helpers (§15)
 vercel.json        the once-a-day schedule for /api/cron/daily (Vercel Cron; the free plan allows once a day)
 ```
 
@@ -308,11 +311,47 @@ So on Standard: NBA/NFL 2.2 %, MLB 2.7 %, NHL/NCAAB/NCAAF 3.2 %. Book-priced pic
 
 **LLM review** (`src/lib/review.ts`): reviewers see numbered candidates only. They can **veto** (concrete reason ≥ 12 chars; at most 40 % of the shortlist per run), **trim** a probability by up to 5 pts (total ≤ 6), or **boost** by up to 2. They cannot add picks, lines or prices. Unparseable / unreachable models change nothing — the deterministic card stands. Providers are spread across whatever is configured (stable hash of agent id).
 
-**Agents** (`src/lib/agents.ts`, 17 of them): scouts QUANT · MEDIC · CHRONO · SHARP · PROPS; sport reviewers NFL/NBA/MLB/NHL/MMA/NCAAF/NCAAB `_EXPERT`; analysts STRATEGA · CONTRARIAN; council HISTORIAN · COMMISSIONER · RISK. An agent is credited **only on picks it backed** (`stampAgents`): scouts via `signals`; COMMISSIONER on every pick; STRATEGA when `agree ≥ 2`; CONTRARIAN on plus-money/underdog picks; RISK when the stake sits at its per-bet cap or the bucket is cold (stake multiplier < 1); HISTORIAN when the bucket has ≥ 20 graded bets.
+**Agents** (`src/lib/roster.ts`, 17 of them) come in **two kinds, and each agent's text says which** — a prompt that no model ever reads is not a prompt (the pre-5.5.0 roster had 8 of those, dressed as prompts):
+- **Deterministic (8)** — QUANT · MEDIC · CHRONO · SHARP · PROPS · HISTORIAN · COMMISSIONER · RISK. Plain code. Their text is a **specification generated from the settings actually in force** (`def.render(step, params)`), so it cannot claim a number the engine isn't using; `tests/playbook.test.ts` checks every spec against the real constants (`DISCIPLINES`, `PARAMS`, `SHRINK`, `MAX_CHALK`, the stake caps, `COLD_Z`/`FREEZE_Z`) so it cannot drift again. Hand-editing their text is **refused** (400): it would change only words.
+- **Reviewers (9)** — the seven sport experts · STRATEGA · CONTRARIAN. Their text **is** the system prompt, sent only when LLM review is on and a key is present (`review.ts` appends `REVIEW_RULES` and the JSON contract). Each states what the model is shown (injuries, rest flags, probable starters, fight context; per candidate: pick, price, our probability beside the market's, EV, "backed by"), what to check in order, what it cannot see (e.g. NHL: no goalie data), and that silence is correct when nothing concrete is wrong. No engine bookkeeping leaks into them (tested).
 
-**Ratings**: Elo-style, expectation = the pick's own `modelProb` (clamped 0.30–0.85), step `K(28) × (result − expected) × 0.28`, rating clamped 1290–1780, tiers ON TRIAL → ROOKIE → JOURNEYMAN → PRO → ELITE SHARP → GRANDMASTER. Settled against the **HOUSE** roster only. Leans never move ratings.
+An agent is credited **only on picks it backed**. Who backs a pick is **one definition**, `backersOf` (playbook.ts), used by `stampAgents` for the credit *and* by the gate for the surcharge so the two can't disagree: scouts via `signals`; COMMISSIONER on every pick; STRATEGA when `agree ≥ 2`; CONTRARIAN on plus-money/underdog picks; HISTORIAN when the bucket has ≥ 20 graded bets; RISK (added by `stampAgents`) when the stake sits at its per-bet cap or the bucket is cold (stake multiplier < 1).
 
-**Playbooks**: `PROMPT_VERSION` (currently 5) — outdated rows are upgraded automatically and **their record is archived then reset**. Owner-only (`ADMIN_OWNER_ID`) actions: *hand-tune prompt* (PATCH) and *reset to built-in playbook* (POST, archives what it replaces). There is no automatic prompt rewriting any more (§20). Per-owner rosters are vestigial: the pipeline, ratings and admin edits only use `HOUSE` (K-11).
+**Ratings**: Elo-style, expectation = the pick's own `modelProb` (clamped 0.30–0.85), step `K(28) × (result − expected) × 0.28`, rating clamped 1290–1780, tiers ON TRIAL → ROOKIE → JOURNEYMAN → PRO → ELITE SHARP → GRANDMASTER. Settled against the **HOUSE** roster only. Leans never move ratings. **Voids** are counted on the record (so the card shows them) but never move a rating.
+
+**Playbooks (v5.5.0).** Whatever an agent is running — its text *and* its settings — is its **playbook**. **Any change starts a new playbook with a clean record** (W, L, P, voids, win %, rating 1500, `exp_wins`/`exp_var`), and the old one is archived in `agent_playbooks` with what it earned. A change is one of: a built-in upgrade (`PROMPT_VERSION` bump), the owner **hand-tuning** a reviewer's prompt, **reset to built-in**, **restore #n** (run an archived playbook again), or an **automatic ladder step**. Each released pick carries `predictions.playbooks` = `{agent → playbook number}`; **grading credits the result to the playbook the pick was released under** — the live record if that playbook is still current, the archive if a newer one has begun (`settleAgentRatings`). No stamp = a pre-5.5.0 pick = playbook 1. A stamp whose archive is missing is dropped, never guessed onto another playbook.
+
+**Judging** (`standingOf`, playbook.ts) — on the *current* playbook, graded wins vs the sum of the break-even probabilities of the prices taken (**the same benchmark as the bucket gate**; pushes and voids are not graded bets):
+
+| Graded W+L | z | Standing |
+|---|---|---|
+| < 20 | — | new (not judged) |
+| ≥ 20 | > −1.0 | on track |
+| ≥ 20 | ≤ −1.0 | slipping (a warning) |
+| ≥ 40 | ≤ −1.645 | **slacking** (≈ 5 % chance of plain bad luck) |
+
+**Automatic ladder step** (`reviewPlaybooks`, called at the end of `gradePending`, best-effort — so after `/api/grade` and after the daily job): an agent that is **slacking** *and* whose playbook is **≥ 7 days old** moves up **exactly one rung**. The new playbook starts clean, so it has to earn 40 graded bets of its own before it can move again; the top rung (3) waits for the owner. `PLAYBOOK_AUTO=off` stops the steps (history and warnings stay). Steps are reported in `/api/grade`'s `playbooks`, in the daily job's `warnings`, and on the agent's log. A hand-tuned reviewer keeps its words through a step (only its `STANCE — ` line is swapped); an untouched one gets the built-in text for the rung.
+
+**The ladder** is written by a person (`roster.ts`) and every rung is **strictly stricter** than the last — `tests/playbook.test.ts` proves it, proves each rung changes a setting the engine actually reads, and `cleanParams` clamps whatever is stored in `agents.params` to *no looser than built-in*, so a corrupt row cannot loosen the engine. The settings, and where they bite:
+
+| Agent(s) | Setting | Rungs 1 · 2 · 3 (built-in) | Where it acts |
+|---|---|---|---|
+| QUANT · MEDIC · CHRONO | `tilt` — smallest nudge, as a fraction of σ, that counts as backing a pick | 4 · 5 · 6 % (3 %) | `supporters()` in team-model → fewer confirming signals |
+| SHARP | `maxVig` — most vig it will vouch for | 1.5 · 1.0 · 0.75 pts (2) | `priceQuality()` → who is credited |
+| PROPS | `evSurcharge` on derived-market picks | +0.4 · +0.8 · +1.2 pt | gate |
+| the six team reviewers | `evSurcharge` on their sport's picks, + a stricter model stance | +0.3 · +0.6 · +1.0 pt | gate (+ prompt) |
+| MMA_EXPERT | `probLift` on **every** MMA probability floor, + stance | +1 · +2 · +3 pts | `evaluateBout` (MMA picks have no price to test, so the floor is the bar) |
+| STRATEGA | `evSurcharge` on picks with `agree ≥ 2`, + stance | +0.3 · +0.6 · +1.0 pt | gate (+ prompt) |
+| CONTRARIAN | `evSurcharge` on underdog / plus-money picks, + stance | +0.4 · +0.8 · +1.2 pt | gate (+ prompt) |
+| HISTORIAN | `coldZ` / `frozenZ` | −1.15/−1.8 · −1.0/−1.6 · −0.85/−1.4 (−1.3/−2.0) | `loadHealth` → buckets cool and freeze sooner |
+| COMMISSIONER | `evSurcharge` on every pick | +0.3 · +0.6 · +1.0 pt | gate |
+| RISK | `capScale` — multiplies the per-bet ceilings (2u posted-line / 1u model-priced), rounded **down** to quarter units | ×0.875 · 0.75 · 0.625 | `sizeOf` / `capFor` |
+
+Reading the table: the **largest** surcharge among the agents backing a pick applies (not the sum, `surchargeFor`); an agent that doesn't back a pick can't raise its bar. The reviewer stances (trim earlier → assume overstatement → default to caution) only matter when LLM review is on; the EV surcharge works regardless. The settings reach the engine once per run: `knobsFrom(roster)` in `runPipeline` → `evaluateTeamGame` / `evaluateBout` / `loadHealth` / `selectCard` / `sizeOf` (`tests/playbooks.pipeline.test.ts` proves each, end to end). **Forecasts (§10) read none of them**, so the Scoreboard's evidence is undisturbed.
+
+**What "stricter" does and doesn't guarantee.** No bar is ever lowered. But picks compete for slots (two per game, a daily unit cap, no contradictory fight picks), so when a stricter rung removes a pick, a candidate that was crowded out before can take the slot it frees — it still clears every bar; the new card is not necessarily a *subset* of the old one (an MMA test shows exactly this). Smaller RISK ceilings can likewise let more, smaller bets fit under the daily cap. See K-21.
+
+Per-owner rosters are vestigial: the pipeline, ratings, playbooks and admin edits only use `HOUSE` (K-11). Why a ladder and not an LLM rewrite: §20.
 
 ---
 
@@ -384,19 +423,20 @@ Forecasts exist only for slates someone has run, so the Scoreboard would fill sl
 
 ## 11. Data model
 
-Five tables. **Drizzle** definitions in `src/db/schema.ts`; the **authoritative DDL** is `ensureSchema()` in `src/lib/schema.ts` (memoised per process, retried after a transient failure such as Neon waking from scale-to-zero).
+Six tables. **Drizzle** definitions in `src/db/schema.ts`; the **authoritative DDL** is `ensureSchema()` in `src/lib/schema.ts` (memoised per process, retried after a transient failure such as Neon waking from scale-to-zero).
 
 | Table | What it holds | Notable columns |
 |---|---|---|
-| `agents` | the 17-agent roster (only the `house` copy is used — K-11) | `id` (house rows = bare key, others `owner:key`), `owner_id`, `agent_key`, `codename`, `layer`, `prompt`, `rating`, `wins/losses/pushes`, `improvements` (JSON log, last 12), `prompt_version` |
+| `agents` | the 17-agent roster (only the `house` copy is used — K-11). **Its `wins/losses/pushes/voids/exp_wins/exp_var/rating` are the CURRENT playbook's record** | `id` (house rows = bare key, others `owner:key`), `owner_id`, `agent_key`, `codename`, `layer`, `prompt`, `rating`, `wins/losses/pushes`, **`voids`**, `improvements` (JSON log, last 12), `prompt_version`, **`playbook_no`** (1, 2, 3…), `playbook_started_at`, `playbook_source` (builtin/handtune/reset/restore/auto), `playbook_note`, **`ladder_step`** (0 = built-in), **`params`** (`PlaybookParams` JSON — the settings in force), `exp_wins`/`exp_var` (the z-test's sums) |
+| `agent_playbooks` | **every playbook an agent has finished running**, with the record it earned (the current one lives on its `agents` row). A late result still lands here — a pick is credited to the playbook it was released under | `owner_id`, `agent_key`, `no`, `source`, `note`, `prompt`, `params`, `ladder_step`, `started_at`, `ended_at`, `wins/losses/pushes/voids`, `exp_wins`, `exp_var`, `rating_end`; unique `(owner_id, agent_key, no)` |
 | `runs` | one row per launched pipeline | `id`, `owner_id`, `slate_date`, `sports[]`, `include_events[]`, `markets[]`, `discipline`, `status` (running/completed/failed), `mode` (heuristic/llm), `games_found/analyzed/skipped`, `trace` (console lines), `carried` (ids of standing picks shown on this run), `council` (decision JSON), `is_public` (legacy, K-08) |
-| `predictions` | the **ledger**: one row per wager | `dedupe_key`, `run_id` (FK, cascade), `sport`, `event_id`, `category`, `pick`, `line_label`, `odds`, **`units` (0 = lean)**, `confidence` (v5: win-prob %), `edge` (v5: EV %), `model_prob`, `market_prob`, `price_source` (book/model), `min_price`, `engine_version` (5 = current; legacy rows default 4), `agents[]`, `grade` (`GradeSpec` JSON), `outcome` (pending/win/loss/push/void), `final_score`, `graded_at` |
+| `predictions` | the **ledger**: one row per wager | `dedupe_key`, `run_id` (FK, cascade), `sport`, `event_id`, `category`, `pick`, `line_label`, `odds`, **`units` (0 = lean)**, `confidence` (v5: win-prob %), `edge` (v5: EV %), `model_prob`, `market_prob`, `price_source` (book/model), `min_price`, `engine_version` (5 = current; legacy rows default 4), `agents[]`, **`playbooks`** (`{agent → playbook number}` stamped at release; `{}` on older picks = playbook 1), `grade` (`GradeSpec` JSON), `outcome` (pending/win/loss/push/void), `final_score`, `graded_at` |
 | `user_bets` | the personal tracker | `owner_id`, `prediction_id` (FK), `stake`, `odds`, `note`, `result_override`, `placed_at`; unique `(owner_id, prediction_id)` |
 | `forecasts` | a prediction per game (§10) — **not** a bet | `slate_date` + `sport` + `event_id` (unique together), `matchup`, `start_time`, `pick`, `side`, `p_model` (our P(pick wins), ≥ 0.5), `p_market` (the market's P(pick wins); null with no posted moneyline), `note`, `run_id` (informational, no FK), `engine_version`, `outcome` (pending / win / loss / void — **win = the pick won**), `final_score`, `graded_at`, `updated_at` |
 
-**Indexes — only `ensureSchema()` knows three of them:** `predictions_owner_dedupe_idx` (unique `owner_id, dedupe_key`), `runs_owner_idx`, `predictions_pending_idx`. The Drizzle schema declares only `user_bets_owner_prediction_idx` and `forecasts_game_idx`; `agents_owner_key_idx` and `forecasts_pending_idx` also live only in SQL. Treat `ensureSchema()` as authoritative. The README still offers `npx drizzle-kit push`; that is fine on an **empty** database (the app adds the SQL-only indexes on its first request), but **avoid it on a live database** — it only knows part of the picture and may propose dropping those indexes (untested).
+**Indexes — only `ensureSchema()` knows three of them** (`agent_playbooks_owner_key_no_idx` is declared in both places): `predictions_owner_dedupe_idx` (unique `owner_id, dedupe_key`), `runs_owner_idx`, `predictions_pending_idx`. The Drizzle schema declares only `user_bets_owner_prediction_idx` and `forecasts_game_idx`; `agents_owner_key_idx` and `forecasts_pending_idx` also live only in SQL. Treat `ensureSchema()` as authoritative. The README still offers `npx drizzle-kit push`; that is fine on an **empty** database (the app adds the SQL-only indexes on its first request), but **avoid it on a live database** — it only knows part of the picture and may propose dropping those indexes (untested).
 
-**JSON types** (all in `src/db/schema.ts`): `GradeSpec` (side, line, teamAbbr, player, stat, segment, `mma`, `fightRef`), `MmaGrade` (a tagged union: ml · rounds · distance · start_round · spread · method · sigstr · td), `CouncilDecision` (headline, memo, avoided, repeats, discipline, exposure, considered, passed, noPlay, leans, funnel), `TraceEntry`, `ImprovementEntry`. `BetCategory` still lists legacy categories (`nrfi`, `1h_spread`, `fight_method`…) **so old rows keep rendering and grading** — don't delete them from the union.
+**JSON types** (all in `src/db/schema.ts`): `GradeSpec` (side, line, teamAbbr, player, stat, segment, `mma`, `fightRef`), `MmaGrade` (a tagged union: ml · rounds · distance · start_round · spread · method · sigstr · td), `CouncilDecision` (headline, memo, avoided, repeats, discipline, exposure, considered, passed, noPlay, leans, funnel), `TraceEntry`, `ImprovementEntry`, `PlaybookParams` (type lives in `src/lib/playbook.ts`). `BetCategory` still lists legacy categories (`nrfi`, `1h_spread`, `fight_method`…) **so old rows keep rendering and grading** — don't delete them from the union.
 
 **`dedupeKey`** = `slateDate | sport | eventId | category | side | line | teamAbbr | player | stat | segment` (+ `fighter:method` for method bets, `fighter` for strikes/takedowns). Fight picks normalise `FIGHT` → `FULL` so a v5 pick can't be counted twice against a legacy row. The unique index is per owner, but **every dedupe lookup in the engine is global**, i.e. effectively one ledger shared by everyone.
 
@@ -415,19 +455,19 @@ All handlers use `export const dynamic = "force-dynamic"`. Route modules may **o
 | `POST /api/runs` | none (owner header optional) | Body `{date, sports[], markets[], includeEvents[], discipline}`. Unknown sports dropped; max 8 sports / 400 events / 40 markets. Inserts the run, then runs the pipeline **inline** (Vercel/Lambda, `maxDuration` 60) or **fire-and-forget** (long-lived host). Returns `{id}`. |
 | `GET /api/runs/[id]` | none | One run + picks (fresh + carried). The UI polls it every 1.3 s while `status = running`. **Does not** include `productive` / `isViewerRun`. |
 | `GET/POST /api/runs/public` | POST: caller must own the run | Legacy public-feed toggle. UI never calls GET; the toggle isn't wired to any button (K-08). |
-| `POST /api/grade` | none | Settles pending picks + ratings, then grades finished games' forecasts (§10). Bet summary keeps its top-level fields (`graded`, `wins`, `losses`, `pushes`, `voided`) and adds `forecasts: {graded, wins, losses, voided}` — absent on older servers, which the UI tolerates. |
+| `POST /api/grade` | none | Settles pending picks + ratings, then grades finished games' forecasts (§10). Bet summary keeps its top-level fields (`graded`, `wins`, `losses`, `pushes`, `voided`) and adds `forecasts: {graded, wins, losses, voided}` — absent on older servers, which the UI tolerates — and, only when grading moved a slacking agent up its ladder, `playbooks: [{agent, codename, from, to, step, steps, label, reason}]` (§7). |
 | `GET /api/forecasts?date=YYYY-MM-DD&sports=nba,ufc` | none | The day's forecasts in start-time order (§10): `pick`, `side`, `pModel`, `pMarket`, `note`, `outcome`, `finalScore`. 400 on a bad date or no known sport. Read-only. |
 | `GET /api/scoreboard` | none | Scores every graded forecast (latest 5 000, v5): `overall`, `bySport`, `calibration`, `since`, `pending`, `recent` (last 12), `lastForecastAt` (the newest forecast write — a heartbeat for the daily job). See §10. Read-only. |
-| `GET /api/agents` | none | Roster (house copy), model label computed live from the caller's keys, plus `isAdmin`. |
-| `PATCH /api/agents` | **admin** | Body `{id, prompt ≥ 20 chars}`; edits the **house** agent only (it used to rewrite every workspace's copy — test guards this). |
-| `POST /api/agents` | **admin** | Body `{id}`; resets that agent to the built-in playbook (archives the old prompt). |
+| `GET /api/agents` | none | Roster (house copy), model label computed live from the caller's keys, plus `isAdmin` and `autoUpgrades`. Each agent carries **`playbook`**: `no`, `kind` (deterministic/reviewer), `source`, `step`/`steps`/`rungLabel`, `params`, `record` (W-L-P, voids, `winPct`), `standing` (§7), `next` rung, and `history` (every earlier playbook, newest first, each with its record and how it was judged). |
+| `PATCH /api/agents` | **admin** | Body `{id, prompt ≥ 20 chars}`; hand-tunes a **reviewer's** prompt on the **house** agent only (it used to rewrite every workspace's copy — test guards this). Starts a new playbook (record → 0-0). **400** for a deterministic agent: no model reads its text. 409 if the agent changed meanwhile. |
+| `POST /api/agents` | **admin** | Body `{id}` → reset to the built-in playbook; or `{id, restore: n}` → run archived playbook #n again (400 on a bad number, 404 if it doesn't exist). Either starts a new playbook with a clean record and archives the one it replaces. |
 | `GET/POST/PATCH/DELETE /api/bets` | **private workspace id required** (the shared `house` id is refused, 400) | Personal tracker. `GET ?format=csv` downloads. POST upserts `{predictionId, stake ≤ 50, odds (American), note}`; PATCH sets a manual result; DELETE `?predictionId=`. Max 5 000 bets per owner. |
 | `POST /api/keys/test` | none | One-token probe of each key the visitor supplied. Keys are never stored. |
 | `GET/POST /api/setup` | none | Creates tables, seeds the roster for the *requesting* owner id, returns counts. |
 | `GET /api/diag` | none | Self-test: database, ESPN probe (3 dates × 5 leagues), MMA probe, LLM providers. Mobile-friendly. |
 | `GET /api/version` | none | `RELEASE` metadata + a live-fire of the MMA model (errors loudly if an upload was partial). |
 | `GET /api/health` | none | `select 1` → `{ok}`. |
-| `GET` / `POST /api/cron/daily` | **`CRON_SECRET` bearer token, or the admin workspace id**; **503 when neither is configured**, 401 when configured but wrong | The daily job (§10): forecasts every upcoming game for today + tomorrow (all sports, or `?sports=`; `?days=1..3`), then grades finished bets and forecasts (`?grade=0` skips). **Never creates a run or a pick.** Returns `slates`, `skipped`, `warnings`, `forecastsStored`, `graded`. `maxDuration` 60 s, budget 50 s. |
+| `GET` / `POST /api/cron/daily` | **`CRON_SECRET` bearer token, or the admin workspace id**; **503 when neither is configured**, 401 when configured but wrong | The daily job (§10): forecasts every upcoming game for today + tomorrow (all sports, or `?sports=`; `?days=1..3`), then grades finished bets and forecasts (`?grade=0` skips). **Never creates a run or a pick.** Returns `slates`, `skipped`, `warnings` (including any agent playbook that stepped up during its grading), `forecastsStored`, `graded`. `maxDuration` 60 s, budget 50 s. |
 
 **Request headers:** `x-neonslip-owner` (workspace id, ≥ 8 chars `[A-Za-z0-9_-]`, else treated as `house`) · `x-neonslip-keys` (base64 JSON of the visitor's LLM keys) · `x-neonslip-llm` (`on` / `off`; absent ⇒ **enabled**, which matters for non-browser callers).
 
@@ -458,6 +498,7 @@ Single page (`src/app/page.tsx` → `AppShell`), **five tabs**: **War Room** (co
 - **After a re-run the slip shows the day's whole card** — this run's new plays plus earlier ones that still stand (flagged "already staked"). The commissioner's headline counts only what the run adds, so the exposure figure shows the total with a `Xu new · Yu on ledger` line, and the funnel adds `N already on your ledger`.
 - **All Games // forecast** (`forecast-panel.tsx`, War Room, above the slate board): every game that has a forecast — our win probability for the side we favour, the market's number and the gap in points, an "against the market" flag when the market favours the other side, what the card did with it (`BET Xu` / `LEAN` / `no bet`, matched by `eventId`), and a right / wrong chip once graded. Shows 8 rows, then "show all". It never presents a forecast as a bet.
 - **Scoreboard tab** (`scoreboard-view.tsx`): a plain-English verdict first ("Too early to tell" until there are 30+ games with a market price), then winners picked vs the market's favourite, Brier, us-vs-market with margin of error, disagreements, per-sport rows, calibration bars, and the latest results. It never says "beats the market" unless the statistics support it. A **`latest forecast <time>`** chip is the daily job's heartbeat. **Admin sessions** also get **run the daily job now** (POSTs `/api/cron/daily?days=1` with the owner id; shows what was written, what was scored, warnings and skipped work, then refreshes) — it is there because Vercel has no "run now" button and the owner works from a phone.
+- **Agent Roster tab** (`agents-view.tsx`): each card shows the agent's **current playbook** — `#n`, *deterministic* or *LLM reviewer*, its standing chip (new / on track / slipping / slacking), the rung it is on, how the playbook began and when, its record as `W – L – P · V` plus win % **against the win % its prices needed**, and what the **next rung** would be ("If it slacks: …"). "inspect" opens the prompt for a reviewer and the **specification** for a deterministic agent (which has no hand-tune button, and says why). A collapsible **previous playbooks** list shows every earlier playbook with its record; the **admin** also gets *run this playbook again*, *hand-tune* (reviewers only) and *reset to built-in*, and sees the server's reason if it refuses. Non-admins see no controls. The header counts slacking / slipping agents and shows whether auto-upgrades are on.
 - **Components that fetch** (the two above) use `useEffect` whose only `setState` calls sit inside promise callbacks, with "loading" derived from "nothing loaded for this key yet" — that pattern adds **no** `react-hooks/set-state-in-effect` lint errors (the existing ones in `app-shell.tsx` come from loaders that set state synchronously).
 - **`components/types.ts`** hand-mirrors the API (kept free of server imports so the bundle stays clean). When an API field is added, add it here too — the compiler won't tell you it's missing (the `productive` flag went unused until 5.2.0 for exactly this reason). Exception: the Scoreboard types come from `lib/forecast` via a type-only import so they cannot drift.
 - **Fetching**: use `vaultFetch` (attaches owner id + keys + LLM mode) or `ownerFetch` (owner id only — for endpoints that don't need keys, e.g. bets). Don't call `fetch` directly for the app's own API.
@@ -469,12 +510,15 @@ Single page (`src/app/page.tsx` → `AppShell`), **five tabs**: **War Room** (co
 
 ## 15. Testing
 
-`npm test` → `tsx --test "tests/*.test.ts"` (Node's built-in runner). **202 tests in 16 files, ~80 s.**
+`npm test` → `tsx --test "tests/*.test.ts"` (Node's built-in runner). **257 tests in 18 files, ~105 s.**
 
 | File | Tests | Covers |
 |---|---|---|
-| `pipeline.integration.test.ts` | 26 | The real pipeline on **real SQL (PGlite, in-memory Postgres)** against a **fake ESPN**: slate parsing, MMA stats flow, re-runs and the Ledger/Log windows, passes, LLM-review bounds, leans, grading every market, voiding, the bet tracker, API privacy, admin edits · **forecasts** (every priced game stored incl. games with no bet, none for unreadable games, in-place re-runs, discipline-independence, best-effort storage, grading vs the finals re-derived independently, frozen once graded, the APIs and the Scoreboard's numbers cross-checked) |
-| `daily-job.test.ts` | 13 | the daily job (own PGlite + fake ESPN): the endpoint's two doors and fail-closed behaviour, **forecasts and nothing else** (no run, no pick), identical numbers to a manual run, idempotent, grades finished games, one sport's outage, time budget, outage warning, daylight-saving-proof dates, the heartbeat, and a guard that `vercel.json` stays once-a-day |
+| `pipeline.integration.test.ts` | 28 | The real pipeline on **real SQL (PGlite, in-memory Postgres)** against a **fake ESPN**: slate parsing, MMA stats flow, re-runs and the Ledger/Log windows, passes, LLM-review bounds, leans, grading every market, voiding, the bet tracker, API privacy, admin edits (reviewer-only hand-tune, reset, restore, the Roster payload) · **playbooks**: voids reach the record, picks are stamped · **forecasts** (every priced game stored incl. games with no bet, none for unreadable games, in-place re-runs, discipline-independence, best-effort storage, grading vs the finals re-derived independently, frozen once graded, the APIs and the Scoreboard's numbers cross-checked) |
+| `playbook.test.ts` | 25 | **pure**: how an agent is judged (z-test, the 20 / 40 / 7-day rules; the same z as the bucket gate), the upgrade decision, `cleanParams` / `knobsFrom` (nothing can be looser than built-in), **every ladder rung is stricter than the last and changes a setting the engine reads**, `backersOf` / the largest-surcharge rule, `capFor`, HISTORIAN's thresholds, and **every spec checked against the engine's real constants** |
+| `playbooks.integration.test.ts` | 15 | the playbook lifecycle on real SQL: a change restarts the record and archives the old one, only reviewers take a prompt, the concurrency guard, restore, **a result is credited to the playbook the pick was released under**, voids, the automatic step (one rung at a time; every condition required; the kill switch; hand-tuned words survive), the report |
+| `playbooks.pipeline.test.ts` | 11 | **end to end** (pipeline + fake ESPN): stored settings change the card (a surcharge turns a marginal play into a lean; scouts' tilt; RISK's ceilings; MMA floors), out-of-range values are pulled back, picks are stamped, and grading credits the old playbook after the owner changed it |
+| `daily-job.test.ts` | 14 | the daily job (own PGlite + fake ESPN): the endpoint's two doors and fail-closed behaviour, **forecasts and nothing else** (no run, no pick), identical numbers to a manual run, idempotent, grades finished games, **reports a ladder step in its warnings**, one sport's outage, time budget, outage warning, daylight-saving-proof dates, the heartbeat, and a guard that `vercel.json` stays once-a-day |
 | `forecast.test.ts` | 12 | Scoreboard maths (pure): Brier, paired model-vs-market with hand-computed numbers, significance / verdicts, disagreements, calibration bins |
 | `ledger.test.ts` | 6 | the Ledger-vs-Log rules (pure): every kind of run, flag-absent fallback, failed / in-progress edge cases, the tab badge |
 | `selection.test.ts` | 25 | gates, caps, clusters, leans, near-misses, ledger-aware selection |
@@ -486,23 +530,23 @@ Single page (`src/app/page.tsx` → `AppShell`), **five tabs**: **War Room** (co
 | `review.test.ts` | 8 | bounded LLM review |
 | `bets.test.ts` | 7 | tracker validation / settlement / summary |
 | `espn-parse.test.ts` | 6 | ESPN payload parsers |
-| `schema-upgrade.test.ts` · `schema-retry.test.ts` | 5 · 1 | v4 → v5 database upgrade (incl. the `forecasts` table); bootstrap retry |
+| `schema-upgrade.test.ts` · `schema-retry.test.ts` | 6 · 1 | v4 → v5 database upgrade (incl. the `forecasts` table and the playbook columns / table: the old record is **archived as playbook 1**, not wiped); bootstrap retry |
 
 **How the harness works.** The app's lazy `db` proxy reads `globalThis.__arenaNextJsPostgresqlDb`; tests assign a PGlite-backed Drizzle instance *before* importing the app. `tests/fake-espn.ts` installs a fake `fetch` that serves payloads shaped like the real ones, so the **real parsing code runs**. Its `FakeState` toggles scenarios (`phase` pre/final, `mmaMoneyline`, `fightStats`, `failSummary`, `leanGame`, `extraEdgeGame`, a scripted `llm`). `tests/helpers.ts` builds `GameInfo` / bout fixtures.
 
 **Manual / visual run against the fake feed:** `NODE_OPTIONS="--import tsx --import ./tests/preload-fake-espn.ts" next start` — then `echo final > /tmp/fake-phase` to finish the games, `touch /tmp/fake-lean` for a lean, `touch /tmp/fake-extra` for a later new play. Needs `DATABASE_URL`.
 
-**Checking UI behaviour without a browser** (scratch work — don't commit it; the repo has no component tests). Used to verify the 5.2.0 – 5.4.0 screens:
+**Checking UI behaviour without a browser** (scratch work — don't commit it; the repo has no component tests). Used to verify the 5.2.0 – 5.5.0 screens (for 5.5.0: 27 checks on the Roster against the real `GET /api/agents` payload — 23 fail against the old view):
 1. In a throwaway test, build the scenario on PGlite + fake ESPN and write the real `GET /api/runs` JSON to a file.
 2. Bundle the component: `npx esbuild src/components/<file>.tsx --bundle --platform=node --format=cjs --jsx=automatic --external:react --external:react-dom --external:react/jsx-runtime --outfile=/tmp/x.cjs`.
 3. In a scratch folder `npm i jsdom`; render with `react-dom/client` inside `React.act`, click with `dispatchEvent(new window.MouseEvent("click", { bubbles: true }))`, and assert on `document.body.textContent`.
 4. Run the same checks against the **old** file (`git show HEAD:<path>`) to prove they can fail.
 
-This sees text and structure — **not** layout or colour. Look at the deployed page on a phone for that. Two lessons: `textContent` runs adjacent elements together ("no bet" + "right" → `no betright`), so count chips with a DOM query (`querySelectorAll("span")` filtered by exact text) instead of a regex across element boundaries; and a component that fetches needs `globalThis.fetch` mocked (serve the real dumped payloads, not invented ones).
+This sees text and structure — **not** layout or colour. Look at the deployed page on a phone for that. Two lessons: `textContent` runs adjacent elements together ("no bet" + "right" → `no betright`), so count chips with a DOM query (`querySelectorAll("span")` filtered by exact text) instead of a regex across element boundaries; and a component that fetches needs `globalThis.fetch` mocked (serve the real dumped payloads, not invented ones). The 5.5.0 check also caught a real bug that no unit test had: a win % rounded to one decimal in the API (58.49 → 58.5) was then rounded again on screen (→ "59%"); the API now keeps four decimals.
 
 **Keeping the integration tests deterministic.** Three things made one full-suite run fail once (K-17): (1) the slate loader has **wall-clock budgets** (16 s in a run) — on a machine that stalls it stops enriching and games get *passed*, so nothing is released; (2) the fake feed's kick-offs are **fixed clock times** (NBA 23:30Z, MMA 17:00Z), so whether a bet is old enough to grade depends on the time of day — move `start_time` into the past for bets *and* forecasts (`runThenFinish`); (3) any test that flips `state.phase = "final"` must put it back in a `finally` (the `afterGames` wrapper) — a single failed assertion otherwise strands the feed on "final" and breaks every later test that assumes "pre" (it took seven down). Asserting "a slate loaded in full" with a clear message beats failing confusingly further on.
 
-**Prove a test can fail.** After writing a test, break the code on purpose (a *mutation*) and confirm the test goes red, then restore the file byte-for-byte and re-run. It has paid for itself: the daylight-saving test for `dailyDates` passed against the very bug it claimed to guard, because the instants I picked are ones where 24-hour steps happen to work (the real failures are 00:30 on the 25-hour day and 23:30 the evening before the 23-hour day). Security checks deserve the same: flip "no secret ⇒ off" to "no secret ⇒ allowed" and the auth test must fail.
+**Prove a test can fail.** After writing a test, break the code on purpose (a *mutation*) and confirm the test goes red, then restore the file byte-for-byte and re-run. It has paid for itself: the daylight-saving test for `dailyDates` passed against the very bug it claimed to guard, because the instants I picked are ones where 24-hour steps happen to work (the real failures are 00:30 on the 25-hour day and 23:30 the evening before the 23-hour day). Security checks deserve the same: flip "no secret ⇒ off" to "no secret ⇒ allowed" and the auth test must fail. For 5.5.0 twelve breakages were each caught: credit the current playbook ignoring the stamp; don't restart the record; stop clamping stored settings; drop the 7-day rule; sum surcharges instead of taking the largest; forget to hand the settings to selection / to the team model; stop crediting voids; stop stamping picks; ignore MMA's lift, RISK's ceilings and HISTORIAN's thresholds. (One unit-level gap this found in my own work: nothing proved the *pipeline* read the stored settings — the wiring tests in `playbooks.pipeline.test.ts` exist because of that.)
 
 **What to add when you change…**
 
@@ -514,6 +558,9 @@ This sees text and structure — **not** layout or colour. Look at the deployed 
 | the Ledger/Log screens or their rules | `ledger.test.ts` + the "Ledger/Log split the UI draws…" integration test; then render-check the component (below) |
 | the daily job, its endpoint or `vercel.json` | `daily-job.test.ts` (it mutation-tests well: break the secret check, the admin check, or the date maths and a test must fail) |
 | forecasts or the Scoreboard | `forecast.test.ts` (maths) · `forecastTeam` / `forecastBout` tests · the `forecast:` integration tests; then render-check `forecast-panel` / `scoreboard-view` |
+| an agent's prompt, spec or ladder (`roster.ts`) or the thresholds in `playbook.ts` | `playbook.test.ts` (it fails if a spec disagrees with the engine's constants, or a rung is not stricter, or changes nothing the engine reads) |
+| the playbook lifecycle (start / hand-tune / reset / restore / credit / automatic step) | `playbooks.integration.test.ts` |
+| a new setting an agent's ladder can move | the setting in `PlaybookParams` + `cleanParams` bounds + `knobsFrom`, **and** a test in `playbooks.pipeline.test.ts` that proves it changes the card |
 | the schema | `schema-upgrade.test.ts` |
 | an API field | the integration test that reads it **and** `components/types.ts` |
 
@@ -532,8 +579,9 @@ Everything above ran against **fake** ESPN. The live feed (unofficial, can chang
 | Variable | Required | Notes |
 |---|---|---|
 | `DATABASE_URL` | **yes at runtime** (not for `next build`) | pool max 4 |
-| `ADMIN_OWNER_ID` | optional | the owner's workspace id (copy it from *My Bets*). Unlocks prompt edit/reset **and** the Scoreboard's *run the daily job now* button. Documented in the README since 5.4.0 |
+| `ADMIN_OWNER_ID` | optional | the owner's workspace id (copy it from *My Bets*). Unlocks reviewer-prompt edit, reset / restore of playbooks **and** the Scoreboard's *run the daily job now* button. Documented in the README since 5.4.0 |
 | `CRON_SECRET` | optional — **switches on the daily job** | letters and numbers only, 16+ characters. Vercel sends it as `Authorization: Bearer …` to `/api/cron/daily`. **Captured at build time — redeploy after adding or changing it.** Unset ⇒ the schedule's calls just get 503 (harmless) |
+| `PLAYBOOK_AUTO` | optional | `off` stops a slacking agent stepping up its ladder by itself (§7); the history, warnings and the owner's actions keep working. Unset or anything else ⇒ on. Read each time grading runs (not at build); on Vercel a changed variable only applies to a **new deployment**, so redeploy after changing it |
 | `OPENROUTER_API_KEY` · `OPENROUTER_MODEL` | optional | default model `nvidia/nemotron-3-super-120b-a12b:free` |
 | `GEMINI_API_KEY` · `GEMINI_MODEL` | optional | default `gemini-2.5-flash` |
 | `XAI_API_KEY` · `GROK_MODEL` | optional | default `grok-3-mini` |
@@ -547,20 +595,20 @@ Everything above ran against **fake** ESPN. The live feed (unofficial, can chang
 ---
 ## 17. Where we left off
 
-**Last delivery — 2026-11-28, v5.4.0, built on `d3a9bf6`** (the uploaded v5.3.0). After 5.3.0 the owner said "Continue" to the question of whether a scheduled daily run should come next, so the Scoreboard now has a way to fill itself (K-18, roadmap #1).
-- **Backend:** `src/lib/daily.ts` *(new)* — `runDailyJob()`, `dailyDates()`, `etDate()` · `GET|POST /api/cron/daily` *(new; secret- or admin-protected, fail-closed)* · `vercel.json` *(new; once a day, 14:00 UTC)* · `storeForecasts()` extracted from `recordForecasts()` in `engine.ts`, so a run and the job share one code path · `/api/scoreboard` adds `lastForecastAt`.
-- **UI:** Scoreboard tab — a `latest forecast <time>` heartbeat chip, and for the admin a **run the daily job now** button (shows what was written, scored, warnings and skips) · `app-shell.tsx` passes `isAdmin` down · `types.ts`.
-- Also: `release.ts` → 5.4.0 (`dailyForecastJob`), a README section (and `ADMIN_OWNER_ID` / `CRON_SECRET` documented), and 13 new tests (`daily-job.test.ts`).
+**Last delivery — 2026-11-30, v5.5.0 "Playbook Lab", built on `c92e7af`** (the uploaded v5.4.0). The owner's complaint after 5.4.0: the agents' playbooks neither improve nor change themselves, a new prompt does not restart its win / loss / void and %, and the prompts lacked purpose, functionality, usefulness and accuracy (some said things irrelevant to the job). The audit found: **8 of the 17 "prompts" were never sent to any model** (the scouts and the council are plain code), the other 9 were two or three lines, only ran when LLM review was on, and nothing ever measured whether they helped; records had no voids and no win %, and a hand-edited prompt kept the old record. The owner approved: per-version records · honest prompts · slacking detection · automatic upgrades from a **pre-written ladder, stricter-or-neutral only** · the version bump archives instead of wiping.
+- **Backend:** `src/lib/playbook.ts` *(new, pure)* · `src/lib/roster.ts` *(new, pure data — all 17 agents)* · `src/lib/agents.ts` *(rewritten: versioned playbooks, void-aware credit by stamp, `reviewPlaybooks`)* · schema (`agents` +9 columns, `agent_playbooks` table, `predictions.playbooks`) in **both** schema files · `engine.ts` (stamps picks, passes the settings, credits voids and prices, reviews after grading) · `team-model.ts` / `mma-picks.ts` / `selection.ts` / `health.ts` (each takes the settings as an optional last argument — default = old behaviour exactly) · `daily.ts` (reports a ladder step in `warnings`) · `api/agents/route.ts`.
+- **UI:** the Roster tab (§14): each agent's playbook, `W – L – P · V` + win % beside the win % its prices needed, standing chip, next rung, previous playbooks with *run this playbook again*; hand-tune only for reviewers; the grading message mentions a step.
+- Also: `release.ts` → 5.5.0 (`versionedPlaybooks`, `playbookLadders`, `honestAgentPrompts`), README section + `PLAYBOOK_AUTO`, 55 new tests (257 total, 3 new files) and two existing tests updated on purpose (§22).
 
-**It is OFF until the owner switches it on** — fail-closed, so uploading the code changes nothing. (1) Vercel → the project → Settings → Environment Variables → add `CRON_SECRET` (letters and numbers, 16+ characters) for *Production*; (2) **redeploy** (it is read at build time); (3) after the next 14:00–14:59 UTC window (free plan) check the Scoreboard's `latest forecast` chip and Vercel → Schedules → Cron Jobs → View Logs. To try it at once: set `ADMIN_OWNER_ID` (the workspace id from *My Bets*), then tap **run the daily job now** on the Scoreboard.
+**What happens on the first request after the upload:** every agent's current record (it was earned under playbook v5) is **archived as playbook 1** with the record it earned, and playbook **2** starts at 0-0 with the new texts. The Roster will show every agent as "new" for a while: **nothing is judged before 20 graded bets and nothing can step up before 40 graded bets *and* 7 days** — expect weeks, not days. Picks still pending at the upgrade are credited to the archived playbook 1 when they are graded. Nothing the owner must do; optionally `PLAYBOOK_AUTO=off` in Vercel keeps the history and warnings but stops the automatic steps.
 
-**After the owner uploads it, confirm:** `/api/version` reports `5.4.0` with `dailyForecastJob`.
+**After the owner uploads it, confirm:** `/api/version` reports `5.5.0` with `versionedPlaybooks`; the Roster tab shows `playbook #2` on all 17 agents, 8 marked *deterministic* and 9 *LLM reviewer*.
 
-**Defaults chosen without the owner** (change on request): the job is protected by a secret **and** the admin id — never public; today + tomorrow (Eastern), all sports, once a day at 14:00 UTC; it only forecasts and grades — it **never creates a run or a pick**; the manual button covers today only (`days=1`).
+**Defaults chosen without the owner** (change on request): judging thresholds 20 / 40 graded and z −1.0 / −1.645; at least 7 days on a playbook before it may be replaced; 3 rungs per agent (§7's table); automatic steps **on** by default; hand-tuning a *deterministic* agent's text is now **refused** (it changed only words); the owner approved "stricter or neutral only", so there is **no automatic revert** — my first proposal said there would be, but a revert *loosens*, which needs the owner's OK: **run this playbook again** (restore) is the owner's tool, and the Roster shows each past playbook's record to judge by.
 
-**Not verified:** anything on a real Vercel deployment — that the cron registers, the secret handshake, the real function time (the job uses 50 s of Vercel's 60; a heavy multi-sport day could skip some sports or dates, and it says so in `skipped`) — and everything against real ESPN. Unknown: whether the owner's host is Vercel (the README says Vercel or Render; `vercel.json` only works on Vercel).
+**Not verified:** anything on a real Vercel deployment or against real ESPN; the Roster in a browser or on a phone (text and structure only, in a simulated DOM); a real LLM following the new reviewer prompts (tests use a scripted fake — whether the prompts make the models better is unmeasured, and with LLM review off they have no effect at all, K-23); and **whether the ladders improve results** — nobody has seen an agent really slack and step up outside the tests, and the thresholds are reasoned, not calibrated (K-22).
 
-**What's next (owner's call, §19):** switch it on and let the data accumulate (weeks); then read the Scoreboard (roadmap #2); the hygiene bundle meanwhile.
+**What's next (owner's call, §19):** let the data accumulate and watch the Roster header (slacking / slipping counts); keep the daily job on (roadmap #1); then read the Scoreboard (roadmap #2).
 
 ---
 
@@ -581,16 +629,21 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 | **K-12** | Info | **Template leftovers**: `package.json` name is `nextjs-postgresql-template`; the DB handle lives on `globalThis.__arenaNextJsPostgresqlDb` (**the tests depend on that exact key**); both `drizzle.config.json` and `drizzle.config.ts` exist. | Rename only together with the test harness; keep one drizzle config. |
 | **K-13** | Info | **Three cluster definitions** that must agree: `clusterOf` (`team-model.ts`), `CLUSTER_OF` (`mma-picks.ts`), `clusterFor` (`candidate.ts`, used on stored picks). Guarded by a parity test in `mma-picks.test.ts`. | Consolidate into `clusterFor` when next touching markets. |
 | **K-14** | Risk | **ESPN is unofficial** (shape changes / blocking possible); MMA has no sportsbook prices; no NHL goalie data; thin college injuries. Everything was tested against a fake feed. | Watch `/api/diag`; keep parsers defensive; never invent data when a fetch fails (the engine passes the game instead). |
-| **K-15** | Info | **No CI and no scheduler.** Uploads go straight to deploy; the 64-second suite is never run automatically; grading happens only when someone taps "sync & grade". | See §19. |
+| **K-15** | Info | **No CI and no scheduler.** Uploads go straight to deploy; the ~105-second suite is never run automatically; grading happens only when someone taps "sync & grade". | See §19. |
 | **K-16** | Low | **A failed run blanks the War Room for its date + sports.** `cardForDate` (`app-shell.tsx`) takes the newest run for the date regardless of status, and the slip / pass panels render only for `completed`. Rendering the real `WarRoom` with a failed run as the card shows no slip, no pass panel and no failure message — the earlier good card is hidden until another run succeeds (same for a run stuck in `running`). *Found while verifying 5.2.0; pre-existing, not caused by it.* | Prefer the newest *completed* run for the slot and show a small "last run failed" note — the owner decides. |
 | **K-17** | Low | **The integration tests are sensitive to the machine's speed and clock.** The slate loader has wall-clock budgets (16 s in a run; enrichment stops at the deadline, so on a stalled machine games lose their injury data and are *passed*), and the fake feed's kick-offs are fixed clock times (NBA 23:30Z, MMA 17:00Z), so whether a bet is old enough to grade depends on the time of day. One full-suite run once failed 7 tests (a `/api/grade` test, then every later test that assumes the feed is "pre"); it did **not** reproduce in 8 later full runs, with CPU load, or under stress. The suspected cause is unproven. Mitigated in 5.3.0: the feed is always restored in a `finally` (`afterGames`), start times are moved into the past, and a slate that did not load in full fails with a clear message. | Make the loader budget injectable in tests (e.g. an env var) so a slow machine cannot degrade the slate; keep the mitigations. |
 | **K-18** | Medium → mitigated | **Forecasts — and so the Scoreboard — exist only for slates that were run.** 5.4.0 adds the daily job, but it is **off until the owner sets `CRON_SECRET` and redeploys** (§16). Until then the sample grows only as fast as the owner runs the cluster and taps sync & grade, and the honest verdict is "too early". | Owner: switch the job on (roadmap #1). |
 | **K-19** | Info | **Forecast limits (by design, for now):** a team game needs a posted **moneyline** (no spread-only forecasts); the MLB forecast does not model starting pitchers (the market prices them; we only nudge ESPN projection, injuries, rest); an MMA bout with no posted line has no market number, so it counts toward our own Brier / hit rate but cannot be compared with the market; history starts at the first run after the upgrade. | Roadmap #3. |
 | **K-20** | Low | **The ESPN client swallows failed requests**: `scoreboard()` returns an empty board on any fetch error, so "ESPN is down" and "no games today" look identical to every caller. The daily job only *warns* when ≥ 3 sports all find zero games today; a one-sport outage is invisible (it just looks like an off day). | Let the client report failures (a counter, or throw for a mandatory stage) and have the job list them under `skipped`. |
+| **K-21** | Info | **"Stricter" does not mean "a subset of the old card".** A rung never lowers a bar, but picks compete for slots (two per game, a daily unit cap, no contradictory fight picks), so a candidate that was crowded out before can take a slot a stricter rung frees — it still clears every bar. An MMA test shows it (the lifted floor dropped one pick and a lower-ranked method pick took its place). Likewise smaller RISK ceilings can let more, smaller bets fit under the daily cap. | Accept, or add a "no new pick may appear" rule to selection (owner's call — it would also change today's behaviour). |
+| **K-22** | Risk / Decision | **The thresholds and rung sizes are reasoned, not calibrated.** 20 / 40 graded, z −1.0 / −1.645, 7 days, +0.3 pt per rung… were chosen so that a step needs real evidence, not fitted to data (none exists yet). The 17 agents back **overlapping picks**, so one bad run can make several slack at once (the *largest* surcharge applies, not the sum, which limits compounding; still, one run can tighten the card on several fronts). A rung stays until the owner restores an earlier playbook — there is deliberately no automatic relaxation. | Watch the Roster header for the first weeks; `PLAYBOOK_AUTO=off` is the brake. Later: a damper for correlated steps, or a re-check that proposes (never applies) a relaxation. |
+| **K-23** | Low | **Reviewers' prompts only matter when LLM review is on** (default off, needs a key); the EV-surcharge half of their ladder works regardless, the stance half does nothing without a model. And a reviewer's record is *its sport's card* (it is credited on every pick in its sport whether or not a model ran), so "slacking" for NBA_EXPERT means NBA picks are underperforming — **not** that its vetoes or trims were wrong. Veto/trim accuracy is not measured (it needs the vetoed picks tracked as shadow picks). | Roadmap #16. |
+| **K-24** | Low | **Playbook bookkeeping edge cases.** (a) The archive row is written *before* the guarded update; a crash between them could leave a stale archive row for the playbook that is still current — the Roster hides history rows numbered ≥ the current one and grading treats a stamp ≥ the current number as current, so nothing is double-counted. (b) A late result lands on an archived playbook's record but does not change its `rating_end`. (c) `agents.improvements` keeps the last 12 log entries; `agent_playbooks` keeps everything. (d) Visitors' vestigial per-owner rosters (K-11) get playbook rows too. | Fine as is; revisit with K-11. |
+| **K-25** | Info | **The Roster was checked in a simulated DOM only.** Deterministic specs use `σ`, `≤`, `−`, `—` and `×`; the card grew a block (playbook strip, ladder line, history). Layout, wrapping and colour on a phone are unseen. | Look at it on a phone after the upload. |
 
 **Resolved:** K-01 Ledger/Log UI · K-03 exposure vs headline · K-06 release bump — all in 5.2.0 (2026-11-24). *IDs are never reused.*
 
-**Not verified in the session that wrote this file:** the live deployment and live ESPN (the sandbox could not reach them); how screens look in a browser or on a phone (the Ledger/Log screens were checked from real data in a simulated DOM — text and structure only; other UI statements come from reading the code); real LLM providers (tests use a scripted fake); whether `ADMIN_OWNER_ID` / server LLM keys are set; behaviour of a very large slate within Vercel's 60 s limit; forecasts and the Scoreboard against **real** ESPN data (only the fake feed was available).
+**Not verified in the session that wrote this file (5.5.0 additions: a real LLM on the new reviewer prompts, an agent really stepping up on real data, the Roster in a browser):** the live deployment and live ESPN (the sandbox could not reach them); how screens look in a browser or on a phone (the Ledger/Log screens were checked from real data in a simulated DOM — text and structure only; other UI statements come from reading the code); real LLM providers (tests use a scripted fake); whether `ADMIN_OWNER_ID` / server LLM keys are set; behaviour of a very large slate within Vercel's 60 s limit; forecasts and the Scoreboard against **real** ESPN data (only the fake feed was available).
 
 ---
 
@@ -611,7 +664,7 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 8. K-17 — make the integration tests immune to a slow machine.
 9. (proposed) **CI**: a GitHub Actions workflow running `npm ci`, `npm test`, `npm run typecheck:tests`, `npx next build` on every push — the owner has no terminal, so this is the only automatic safety net. Needs K-05 first.
 
-*Done in 5.2.0:* the Ledger / Log UI, the exposure reconciliation. *Done in 5.3.0:* a forecast for every priced game, the Scoreboard, forecast grading. *Done in 5.4.0:* the daily forecast + grade job and its admin "run now" button (K-18 mitigated).
+*Done in 5.2.0:* the Ledger / Log UI, the exposure reconciliation. *Done in 5.3.0:* a forecast for every priced game, the Scoreboard, forecast grading. *Done in 5.4.0:* the daily forecast + grade job and its admin "run now" button (K-18 mitigated). *Done in 5.5.0:* honest agent prompts and specs, versioned playbooks with a clean record each, slacking detection and the stricter-only ladder (§7).
 
 ### Later — product and engine (all proposed; need the owner's say)
 10. **Bar report for bets**: realised win rate vs `modelProb` per bucket and *plays vs leans* ROI, so the owner can see with data whether the bar is too high or too low (the Scoreboard now covers forecasts; bets still need their own view).
@@ -619,7 +672,16 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 12. **Data gaps** — college injuries, MMA moneylines — limited by the free feed; anything paid is a product decision.
 13. Consolidate cluster definitions (K-13) and drop vestigial rosters (K-11).
 
+14. **Watch the ladders** (owner action, no work needed): every week or two open the Roster — the header counts slacking / slipping agents, each card says why. If several agents step up together after one bad stretch, that is K-22 showing itself: restore (*run this playbook again*) or set `PLAYBOOK_AUTO=off`.
+15. (proposed) **An owner editor for the deterministic agents' settings** (tilt, vig limit, ceilings, floors) inside the same stricter-only bounds, so the owner can tune a scout without code. Needs the owner's say on how much control.
+16. (proposed) **Measure the reviewers' own decisions** (K-23): keep vetoed / trimmed candidates as shadow picks, grade them, and score a reviewer on whether its vetoes were right — the only honest measure of what an LLM reviewer adds.
+17. (proposed) **Draft-only LLM suggestions for a reviewer's prompt**, shown to the owner to accept or ignore — never applied by themselves (§20 still stands). Only worth building once step 16 gives it something to learn from.
+18. (proposed) **A damper for correlated steps** (K-22): e.g. at most one agent steps per day, or a cooldown across agents that back the same picks.
+
 ### Decisions waiting on the owner
+- Leave **`PLAYBOOK_AUTO` on** (default), or run with it off for the first weeks and only watch?
+- When an agent is at the top of its ladder and still slacking, the app only says so. Is that what you want, or should it also pause that agent's picks?
+- Should a long good run ever *relax* a stepped-up agent automatically? Default **no** (rule 2) — you restore by hand.
 - Idle runs are now a **toggle inside the Ledger tab** — would you rather they had their own tab?
 - After a re-run the exposure figure shows **both** the slate total and the new-vs-on-ledger split — keep that, or show only one?
 - Keep or remove the public/community feed code (K-08)?
@@ -636,7 +698,10 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 |---|---|
 | A forced ten-pick card / pick quotas | A forced card dilutes win rate. A pass is a valid result. |
 | Rating teams from W-L records and betting disagreements with the market | The book is better informed; big gaps were the model being wrong. |
-| LLM "self-improvement" that rewrites prompts after 8 graded bets (incl. "force improve") | 8 bets is noise; rewrites piled up into contradictory prompts and changed nothing for deterministic scouts. Replaced by z-test gating and *reset to built-in playbook*. |
+| LLM "self-improvement" that rewrites prompts after 8 graded bets (incl. "force improve") | 8 bets is noise; rewrites piled up into contradictory prompts and changed nothing for deterministic scouts. Replaced by z-test gating (§7) and, since 5.5.0, versioned playbooks whose **only** automatic change is a step up a human-written, stricter-only ladder. **No model rewrites a prompt by itself.** |
+| Prompts for agents that no model reads (the scouts and the council were shown as "prompts") and a hand-edit button for them | Editing the text changed only words; their behaviour is their settings. Their text is now a *specification generated from the settings in force*, hand-editing it is refused, and a test ties every spec to the engine's real constants. |
+| A playbook change that keeps the old record | A record must belong to the text and settings on the same card. Any change starts a new playbook at 0-0 and archives the old one (nothing is lost). |
+| Automatic *loosening* or an automatic revert | Rule 2: nothing automatic may lower a bar. The owner restores an earlier playbook by hand. `cleanParams` also clamps any stored setting to no-looser-than-built-in. |
 | LLM-invented player lines (old PROPS behaviour) | An LLM may only *review* existing candidates by id. |
 | NRFI / YRFI | Its Poisson model was miscalibrated (it would pick YRFI on nearly every game) and there is no data to price it. (`nrfi` stays in `BetCategory` so old rows grade.) |
 | Boxing | Removed from the sports list. |
@@ -660,6 +725,7 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 - **Discipline** — Strict / Standard / Loose: the volume-vs-quality dial. **Council** — the selection layer (HISTORIAN · COMMISSIONER · RISK). **Scouts** — QUANT · MEDIC · CHRONO · SHARP · PROPS. **Reviewer** — a bounded LLM pass.
 - **Bucket** — `sport:category` (MMA promotions share `mma:`), the unit of track-record gating. **Cluster / angle** — correlated bets that count as one (`side`, `total`, MMA `result` / `duration`…).
 - **`dedupeKey`** — the identity of a wager (§11). **HOUSE** — the shared workspace id `house`. **Workspace id** — the client-generated bearer id in `localStorage`. **BYO keys** — the visitor's own LLM keys, sent per request.
+- **Playbook** — what an agent is running: its text *and* its settings. Any change starts a new playbook with a clean record; the old one is archived. **Deterministic** agent — plain code, its text is a generated spec. **Reviewer** — an agent whose text is the system prompt of a language model. **Standing** — new / on track / slipping / slacking, from a z-test of wins against what the prices taken would break even at. **Ladder / rung** — the three pre-written, ever-stricter playbooks an agent may step up to when it slacks. **Surcharge** — extra EV a pick must clear because an agent that backs it was stepped up (the largest applies). **Knobs** — the settings the engine reads from the roster once per run (`knobsFrom`).
 - **v4 / legacy** — the pre-2026-10-19 engine (`engine_version = 4`). **v5** — the market-anchored engine. **DWCS** — Dana White's Contender Series. **Finish handicap** — MMA "spread": −1.5 must win by KO/TKO/submission.
 - **Forecast** — our win probability for the side we favour in a game, recorded next to the vig-free market's; a prediction, never a bet. **Scoreboard** — the tab that grades every forecast. **Brier score** — the mean squared error of a probability (0 perfect, 0.25 = a coin flip every time, lower is better). **Paired games** — graded forecasts where the market also gave a probability: the fair basis for "do we beat the market?". **Edge (Scoreboard)** — the market's Brier minus ours (positive = we are better). **Calibration** — whether our 60 % calls actually win about 60 %. **Disagreement** — a game where the market favoured the other side. **Daily job** — the once-a-day (or run-by-hand) task that forecasts every upcoming game and grades what has finished; it never creates a run or a pick. **Heartbeat** — the Scoreboard's "latest forecast" time, which shows the daily job is alive.
 
@@ -673,13 +739,14 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 |---|---|
 | 2026-09-26 → 10-12 | **v1–v4 era.** First upload 09-26. LLM-heavy agent cluster with prompt "self-improvement" and a forced card; ESPN slate; BYO keys; `/api/diag`; MMA fighter stats (10-05). 23 one-shot patch scripts accumulate (10-06). |
 | 2026-10-19 | **v5.0.0 "Market-Anchored Engine"** — a rewrite: `team-model`, `selection`, `edge`, `health`, `discipline`, `review`, `candidate`, `grading`, `mma-model`, `mma-picks`, the **My Bets** tracker, `scrub`, schema upgrade; README rewritten. |
-| 2026-10-20 | The **test suite** and the **fake ESPN** (today's 202 tests grew from this). |
+| 2026-10-20 | The **test suite** and the **fake ESPN** (today's 257 tests grew from this). |
 | 2026-10-22 | Tuning (`discipline`, `engine`, `runs/public`). |
 | 2026-11-01 | **v5.1.0** — leans, funnel diagnostics, puck-line integrity; UI for leans and the funnel. |
 | 2026-11-11 | **Ledger-aware re-runs**; `/api/runs` Ledger/Log windows; the UI half was not done at the time (K-01; finished in 5.2.0). |
 | 2026-11-23 | This handoff written. No code changed. Added a Known-issues audit (tests, typecheck, build and lint were run; the 23 patch scripts were dry-run on a scratch copy; the grading race was probed and **not** reproduced as a ratings double-credit). |
 | 2026-11-24 | **v5.2.0** — the Ledger / Log UI (K-01), exposure reconciled with the headline (K-03), release bump (K-06). First delivery as a zip; this file is refreshed with every delivery. |
 | 2026-11-26 | **v5.3.0** — a forecast for every priced game and the **Scoreboard** (the owner's "predictions for every game, and nearly perfect": the first is built; the second is not achievable, and the Scoreboard measures honestly how close we get — see §10). |
+| 2026-11-30 | **v5.5.0 "Playbook Lab"** — honest agent prompts / specs, versioned playbooks with a clean record (incl. voids and win %) for every change, slacking detection and a stricter-only ladder (§7, §17). |
 | 2026-11-28 | **v5.4.0** — the daily forecast + grade job (`/api/cron/daily`, `vercel.json`), an admin "run it now" button and a heartbeat on the Scoreboard; **off until `CRON_SECRET` is set** (§10, §17). |
 
 ### Session log (newest first — append an entry every session)
@@ -692,6 +759,14 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 - Release:   <version if bumped>
 - Left open: <what remains, and which K-/roadmap items it touches>
 ```
+
+### 2026-11-30 — Playbook Lab, v5.5.0
+- Changed:   `src/lib/playbook.ts` (new) · `src/lib/roster.ts` (new) · `src/lib/agents.ts` (rewritten) · `src/db/schema.ts` · `src/lib/schema.ts` · `src/lib/engine.ts` · `src/lib/team-model.ts` · `src/lib/mma-picks.ts` · `src/lib/selection.ts` · `src/lib/health.ts` · `src/lib/daily.ts` · `src/app/api/agents/route.ts` · `src/components/agents-view.tsx` · `src/components/types.ts` · `src/components/app-shell.tsx` · `src/lib/release.ts` · `tests/playbook.test.ts` (new) · `tests/playbooks.integration.test.ts` (new) · `tests/playbooks.pipeline.test.ts` (new) · `tests/schema-upgrade.test.ts` · `tests/pipeline.integration.test.ts` · `tests/daily-job.test.ts` · `README.md` · `HANDOFF.md`
+- Why:       the owner: playbooks don't self-improve or change, a new prompt doesn't restart its win / loss / void and %, and the prompts lack purpose, function, usefulness and accuracy. Audit: 8 of 17 "prompts" reached no model; the other 9 were 2–3 lines that ran only with LLM review on and were never measured. Built what the owner approved (§17) — and kept §20's rule: no model rewrites a prompt
+- Behaviour changes made on purpose (the first two meant updating existing tests; the others got new ones): (1) the playbook version is 6 and the upgrade log says `upgraded to v6`; (2) the agents-API test now hand-tunes `expert-nba` (a reviewer) — `scout-quant` is deterministic and is refused with a 400; (3) a void now reaches the record; (4) a win % is kept to four decimals (a UI check found 58.49 % showing as 59 %)
+- Verified:  tests 257/257 (before: 202) · typecheck · typecheck:tests · `next build` · lint unchanged (4 errors + 1 warning) · 12 deliberate breakages each caught (§15) · the Roster rendered from the real `/api/agents` payload (27 checks; 23 fail against the old view) · specs checked against the engine's real constants by test · the upgrade run on a real v4-shaped database (the old record is archived as playbook 1)
+- Release:   5.5.0 (playbook v6)
+- Left open: K-21 … K-25 (crowd-out, uncalibrated thresholds, reviewers only matter with LLM review, bookkeeping edges, phone layout unseen); roadmap #14–#18; nothing run on real Vercel / ESPN / a real LLM
 
 ### 2026-11-28 — Daily forecast + grade job, v5.4.0
 - Changed:   `src/lib/daily.ts` (new) · `src/app/api/cron/daily/route.ts` (new) · `vercel.json` (new) · `src/lib/engine.ts` (`storeForecasts` extracted) · `src/app/api/scoreboard/route.ts` · `src/components/scoreboard-view.tsx` · `src/components/types.ts` · `src/components/app-shell.tsx` · `src/lib/release.ts` · `tests/daily-job.test.ts` (new) · `README.md` · `HANDOFF.md`

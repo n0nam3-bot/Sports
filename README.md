@@ -95,7 +95,7 @@ Every pick says where its number came from:
 | Layer | Agents | What it actually does |
 |---|---|---|
 | **01 Scouts** | QUANT · MEDIC · CHRONO · SHARP · PROPS | QUANT: de-vigged market + ESPN projection tilt. MEDIC: confirmed absences (leaders weigh more). CHRONO: rest/travel. SHARP: validates the odds data and price quality. PROPS: opt-in model-line markets |
-| **Sport specialists** | NFL · NBA · MLB · NHL · NCAAF · NCAAB · MMA | Per-sport gates and edge bars (e.g. MLB moneylines need both starters posted); MMA runs the joint fight model |
+| **Sport specialists** | NFL · NBA · MLB · NHL · NCAAF · NCAAB · MMA | Per-sport gates and edge bars (e.g. MLB moneylines need both starters posted); MMA runs the joint fight model. With LLM keys each one reviews its sport's candidates against the injuries, rest and starters it is shown |
 | **02 Analysts** | STRATEGA · CONTRARIAN | Credited on converged / contrarian picks; with LLM keys they can trim or veto, within hard limits |
 | **03 Council** | HISTORIAN · COMMISSIONER · RISK | Track-record gating · card assembly · fractional-Kelly unit management |
 
@@ -108,8 +108,25 @@ rewrites piled up into contradictory prompt sludge, and for the deterministic sc
 changed display text but no behaviour. Now each market bucket (e.g. `nba:spread`, `mma:fight_rounds`)
 is tested against its own recent results: wins vs what the prices taken would break even at (a z-test,
 v5 engine only, last 28 days). Under 20 graded bets → no judgement. Clearly cold → half stakes and a
-higher bar. Very cold with 30+ bets → paused until old results age out. Prompts are versioned and
-never rewritten automatically; **Reset to built-in playbook** in the Roster archives what it replaces.
+higher bar. Very cold with 30+ bets → paused until old results age out.
+
+### Playbooks: versioned, measured, and able to step up when an agent slacks
+Eight of the 17 agents (QUANT, MEDIC, CHRONO, SHARP, PROPS, HISTORIAN, COMMISSIONER, RISK) are plain code:
+no model ever reads their text, so the Roster shows a **specification** generated from the settings in force. The
+other nine (the seven sport experts, STRATEGA, CONTRARIAN) are language-model **reviewers**: their text is the real
+system prompt, written around exactly what the model is shown.
+
+Whatever an agent is running is its **playbook**. Every change — a built-in upgrade, you hand-tuning a reviewer,
+a reset, a restore, or an automatic step — starts a new playbook with a **clean record** (W–L–P, voids, win %), and
+the old one is archived with what it earned. A result is always credited to the playbook its pick was released under.
+
+An agent is judged on its current playbook against what its prices needed to break even (the same test as the
+bucket gate): under 20 graded bets, not judged; clearly below with **40+ graded bets and 7+ days**, it is
+**slacking**, and it steps up one rung of a **ladder written by a person** — each rung strictly *stricter* than the last
+(a higher EV bar on the picks it backs, a pickier backing threshold, smaller stake ceilings…). Nothing rewrites a
+prompt by itself, no bar is ever lowered (the card only gets pickier), and the top rung waits for you. Set
+`PLAYBOOK_AUTO=off` to keep the history and the warnings but stop the automatic steps. The Roster tab shows each
+agent's record, standing, next rung and previous playbooks, with **run this playbook again** for the owner.
 
 ## Markets
 
@@ -238,8 +255,8 @@ and set `DATABASE_URL`. Long-lived server: full fire-and-forget pipeline + polli
 ### Environment variables (all optional except the database)
 `DATABASE_URL` (required) · `GEMINI_API_KEY` (+`GEMINI_MODEL`) · `XAI_API_KEY` (+`GROK_MODEL`) ·
 `OPENROUTER_API_KEY` (+`OPENROUTER_MODEL`) · `OLLAMA_BASE_URL` (+`OLLAMA_MODEL`) ·
-`ADMIN_OWNER_ID` (your workspace id — copy it from **My Bets**; unlocks editing an agent's prompt and the Scoreboard's
-*run the daily job now* button) · `CRON_SECRET` (switches on the once-a-day forecast + grade job — see *Daily automatic
+`ADMIN_OWNER_ID` (your workspace id — copy it from **My Bets**; unlocks editing a reviewer's prompt, resetting or restoring playbooks, and the Scoreboard's
+*run the daily job now* button) · `PLAYBOOK_AUTO` (`off` stops slacking agents stepping up their ladder automatically; default on) · `CRON_SECRET` (switches on the once-a-day forecast + grade job — see *Daily automatic
 forecasts*; letters and numbers only, 16+ characters, **redeploy after adding it**)
 
 ## Bring Your Own AI (no hardcoding, no accounts)
