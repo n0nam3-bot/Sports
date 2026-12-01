@@ -107,11 +107,32 @@ export interface PubPredC extends PredC {
 export interface ImprovementC {
   at: string; reason: string; detail: string; ratingBefore: number; ratingAfter: number;
 }
+/** The record of one playbook: what an agent earned while running exactly one text + one set of settings. */
+export interface PlaybookRecordC { wins: number; losses: number; pushes: number; voids: number; winPct: number | null }
+export interface StandingC {
+  status: "new" | "on_track" | "slipping" | "slacking";
+  graded: number; wins: number; expectedWins: number; z: number | null;
+  winPct: number | null; breakEvenPct: number | null; note: string;
+}
+export interface PlaybookHistoryC extends PlaybookRecordC {
+  no: number; source: string; note: string; step: number; startedAt: string; endedAt: string | null;
+  prompt: string; standing: StandingC;
+}
+export interface PlaybookC {
+  no: number; kind: "deterministic" | "reviewer"; source: string; note: string; startedAt: string;
+  step: number; steps: number; rungLabel: string;
+  record: PlaybookRecordC; standing: StandingC;
+  next: { label: string; why: string } | null;
+  autoUpgrades: boolean;
+  history: PlaybookHistoryC[];
+}
 export interface AgentC {
   id: string; agentKey?: string; codename: string; layer: string; sortOrder: number; title: string;
   job: string; prompt: string; model: string; rating: number;
-  wins: number; losses: number; pushes: number;
+  wins: number; losses: number; pushes: number; voids?: number;
   improvements: ImprovementC[]; updatedAt: string;
+  /** the playbook it is running now, how it is judged, and every playbook before it */
+  playbook?: PlaybookC;
 }
 
 // ---- personal bet tracker ----

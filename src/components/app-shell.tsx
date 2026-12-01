@@ -289,7 +289,7 @@ export default function AppShell() {
       else if (data.graded === 0 && !data.voided) flash(fc ? `no bets to settle.${fcNote}` : "no settled games yet — check back after final whistles");
       else
         flash(
-          `graded ${data.graded} predictions — ${data.wins}W · ${data.losses}L · ${data.pushes}P${data.voided ? ` · ${data.voided} voided` : ""}. agent ratings updated.${fcNote}`,
+          `graded ${data.graded} predictions — ${data.wins}W · ${data.losses}L · ${data.pushes}P${data.voided ? ` · ${data.voided} voided` : ""}. agent ratings updated.${Array.isArray(data.playbooks) && data.playbooks.length ? ` ${data.playbooks.map((c: { codename: string; step: number; steps: number }) => `${c.codename} stepped up its playbook (${c.step}/${c.steps})`).join("; ")}.` : ""}${fcNote}`,
         );
       void loadRuns(); void loadAgents(); void loadBets();
     } catch {

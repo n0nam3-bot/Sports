@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import {
-  Activity, BookOpen, Brain, Crosshair, Gavel, Hourglass, LineChart,
-  Scale, Save, ShieldCheck, Stethoscope, Swords, Wrench, GitCommitVertical,
+  Activity, ArrowUpRight, BookOpen, Brain, Cpu, Crosshair, Gavel, History, Hourglass, LineChart,
+  RotateCcw, Scale, Save, ShieldCheck, Stethoscope, Swords, Wrench, GitCommitVertical,
   Sigma, Eye,
 } from "lucide-react";
-import type { AgentC } from "./types";
+import type { AgentC, PlaybookC, PlaybookHistoryC, PlaybookRecordC, StandingC } from "./types";
 import { Chip, LadderBar, Panel, cx } from "./ui";
 import { vaultFetch } from "./keys";
 
@@ -57,6 +57,41 @@ const LAYER_META: Record<string, { title: string; tone: string; blurb: string }>
   },
 };
 
+const STANDING: Record<StandingC["status"], { label: string; tone: string }> = {
+  new: { label: "new · not judged yet", tone: "slate" },
+  on_track: { label: "on track", tone: "green" },
+  slipping: { label: "slipping", tone: "amber" },
+  slacking: { label: "slacking", tone: "red" },
+};
+
+const SOURCE: Record<string, string> = {
+  builtin: "built-in",
+  handtune: "hand-tuned by the owner",
+  reset: "reset to built-in",
+  restore: "restored",
+  auto: "automatic upgrade",
+  archived: "archived",
+};
+
+const pctText = (x: number | null): string => (x == null ? "—" : `${x.toFixed(0)}%`);
+const dayOf = (iso: string): string => iso.slice(0, 10);
+
+/** W – L – P · V voids · win %, the same everywhere a playbook's record is shown. */
+function RecordLine({ r, className }: { r: PlaybookRecordC; className?: string }) {
+  return (
+    <span className={className}>
+      <span className="font-bold text-[#37ff8b]">{r.wins}W</span>
+      {" – "}
+      <span className="font-bold text-[#ff4757]">{r.losses}L</span>
+      {" – "}
+      <span className="text-[#8fa3bd]">{r.pushes}P</span>
+      {" · "}
+      <span className="text-[#8fa3bd]">{r.voids}V</span>
+      <span className="ml-2 text-[#39d5ff]">{pctText(r.winPct)}</span>
+    </span>
+  );
+}
+
 export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC[]; reload: () => void; isAdmin?: boolean }) {
   const layers = ["scout", "analyst", "council"] as const;
   // The COMMISSIONER is credited on every released pick, so its record IS the card's record.
@@ -69,6 +104,9 @@ export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC
   const globalWinrate = totalDecisive > 0 ? (totalW / totalDecisive) * 100 : 0;
   const totalPredictions = totalW + totalL + totalP;
   const avgRating = agents.length ? agents.reduce((s, a) => s + a.rating, 0) / agents.length : 1500;
+  const slacking = agents.filter((a) => a.playbook?.standing.status === "slacking").length;
+  const slipping = agents.filter((a) => a.playbook?.standing.status === "slipping").length;
+  const auto = agents.find((a) => a.playbook)?.playbook?.autoUpgrades ?? true;
 
   return (
     <div className="space-y-8">
@@ -80,8 +118,11 @@ export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC
         <Chip tone={avgRating >= 1500 ? "green" : "amber"}>fleet rating {avgRating.toFixed(0)}</Chip>
         <Chip tone="slate">card record {totalW}W – {totalL}L</Chip>
         <Chip tone="cyan">{globalWinrate.toFixed(1)}% WR ({totalPredictions} picks, v5 engine)</Chip>
+        {slacking > 0 && <Chip tone="red">{slacking} slacking</Chip>}
+        {slipping > 0 && <Chip tone="amber">{slipping} slipping</Chip>}
+        <Chip tone={auto ? "green" : "slate"}>auto-upgrades {auto ? "on" : "off"}</Chip>
         <span className="ml-auto hidden max-w-md text-right font-mono text-[10px] uppercase tracking-[0.14em] text-[#3d4c63] md:block">
-          ratings move only on picks an agent backed · cold markets are throttled by statistics, not by rewriting prompts
+          every playbook change restarts the record · a slacking agent steps up a human-written ladder, one stricter rung at a time
         </span>
       </div>
 
@@ -116,22 +157,36 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(agent.prompt);
   const [saving, setSaving] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const tier = tierOf(agent.rating);
   const Icon = ICONS[agent.id] ?? Brain;
   const layerColor = agent.layer === "scout" ? "#39d5ff" : agent.layer === "analyst" ? "#9d7bff" : "#ff3d81";
   const graded = agent.wins + agent.losses;
   const strike = graded > 0 ? (agent.wins / graded) * 100 : null;
+  const pb: PlaybookC | undefined = agent.playbook;
+  const record: PlaybookRecordC = pb?.record ?? { wins: agent.wins, losses: agent.losses, pushes: agent.pushes, voids: agent.voids ?? 0, winPct: strike };
+  const isReviewer = pb ? pb.kind === "reviewer" : true;
+  const standing = pb ? STANDING[pb.standing.status] : null;
+
+  /** One admin call; shows the server's reason if it refuses. */
+  async function call(method: "PATCH" | "POST", body: Record<string, unknown>): Promise<boolean> {
+    setError(null);
+    const res = await vaultFetch("/api/agents", { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ id: agent.agentKey || agent.id, ...body }) });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? "that did not work");
+      return false;
+    }
+    reload();
+    return true;
+  }
 
   async function save() {
     setSaving(true);
-    await vaultFetch("/api/agents", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: agent.agentKey || agent.id, prompt: draft }),
-    });
+    const ok = await call("PATCH", { prompt: draft });
     setSaving(false);
-    setEditing(false);
-    reload();
+    if (ok) setEditing(false);
   }
 
   return (
@@ -163,15 +218,41 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
         <span className="clip-tag flex items-center gap-1 border border-white/10 bg-white/[0.04] px-2 py-1 text-[#8fa3bd]">
           <Sigma className="h-3 w-3" /> {agent.model}
         </span>
-        <span className="text-[#5f7089]">
-          <span className="font-bold text-[#37ff8b]">{agent.wins}W</span>
-          {" – "}
-          <span className="font-bold text-[#ff4757]">{agent.losses}L</span>
-          {agent.pushes > 0 && <span className="text-[#8fa3bd]"> – {agent.pushes}P</span>}
-          {strike != null && <span className="ml-2 text-[#39d5ff]">{strike.toFixed(0)}%</span>}
-        </span>
+        <RecordLine r={record} className="text-[#5f7089]" />
       </div>
-      <div className="mt-1.5"><LadderBar wins={agent.wins} losses={agent.losses} pushes={agent.pushes} /></div>
+      <div className="mt-1.5"><LadderBar wins={record.wins} losses={record.losses} pushes={record.pushes} /></div>
+
+      {/* the playbook this record belongs to */}
+      {pb && (
+        <div className="mt-2.5 space-y-1.5 border border-white/8 bg-white/[0.02] p-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Chip tone="violet">playbook #{pb.no}</Chip>
+            <Chip tone={isReviewer ? "cyan" : "slate"}>
+              {isReviewer ? <Brain className="h-3 w-3" /> : <Cpu className="h-3 w-3" />}
+              {isReviewer ? "LLM reviewer" : "deterministic"}
+            </Chip>
+            {standing && <Chip tone={standing.tone}>{standing.label}</Chip>}
+          </div>
+          <div className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#5f7089]">
+            {pb.step > 0 ? `step ${pb.step} of ${pb.steps} — ${pb.rungLabel}` : "built-in settings"} · {SOURCE[pb.source] ?? pb.source} · since {dayOf(pb.startedAt)}
+          </div>
+          <div className="text-[10.5px] leading-snug text-[#8fa3bd]">
+            {pb.standing.graded > 0 && pb.standing.breakEvenPct != null
+              ? `${pctText(pb.standing.winPct)} won vs ${pctText(pb.standing.breakEvenPct)} its prices needed. `
+              : ""}
+            {pb.standing.note}
+          </div>
+          {pb.next && (
+            <div className="flex items-start gap-1.5 text-[10px] leading-snug text-[#ffb020]/80">
+              <ArrowUpRight className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>
+                {pb.autoUpgrades ? "If it slacks:" : "Next rung (auto-upgrades are off):"} <span className="text-[#ffb020]">{pb.next.label}</span> — {pb.next.why}
+              </span>
+            </div>
+          )}
+          {!pb.next && pb.steps > 0 && <div className="text-[10px] text-[#5f7089]">top of its ladder — only the owner can change it further</div>}
+        </div>
+      )}
 
       {/* job */}
       <p className="mt-3 border-l-2 pl-3 text-[12px] leading-relaxed text-[#8fa3bd]" style={{ borderColor: `${layerColor}55` }}>
@@ -184,7 +265,7 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#5f7089] transition hover:text-[#d7e3f0]"
         >
-          <Eye className="h-3.5 w-3.5" /> {open ? "hide" : "inspect"} playbook prompt
+          <Eye className="h-3.5 w-3.5" /> {open ? "hide" : "inspect"} {isReviewer ? "playbook prompt" : "specification"}
         </button>
         {open && (
           <div className="mt-2 space-y-2">
@@ -210,20 +291,39 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
                 <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap border border-white/8 bg-[#05080f] p-3 font-mono text-[10.5px] leading-relaxed text-[#8fa3bd]">
                   {agent.prompt}
                 </pre>
-                {isAdmin && <button onClick={() => setEditing(true)} className="clip-tag flex items-center gap-1.5 border border-[#9d7bff]/35 bg-[#9d7bff]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#9d7bff] hover:brightness-125">
+                {isAdmin && isReviewer && <button onClick={() => { setDraft(agent.prompt); setEditing(true); }} className="clip-tag flex items-center gap-1.5 border border-[#9d7bff]/35 bg-[#9d7bff]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#9d7bff] hover:brightness-125">
                   <Wrench className="h-3 w-3" /> hand-tune prompt
                 </button>}
-                {isAdmin && <button onClick={async () => {
-                  await vaultFetch("/api/agents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: agent.agentKey || agent.id }) });
-                  reload();
-                }} className="clip-tag flex items-center gap-1.5 border border-[#ff3d81]/35 bg-[#ff3d81]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff3d81] hover:brightness-125 ml-2">
+                {isAdmin && <button onClick={() => { void call("POST", {}); }} className="clip-tag flex items-center gap-1.5 border border-[#ff3d81]/35 bg-[#ff3d81]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff3d81] hover:brightness-125 ml-2">
                   <Wrench className="h-3 w-3" /> reset to built-in playbook
                 </button>}
+                {!isReviewer && <p className="text-[10px] leading-snug text-[#5f7089]">No model reads this text. The agent&apos;s behaviour is its settings, set by its playbook ladder.</p>}
+                {isAdmin && <p className="text-[10px] leading-snug text-[#5f7089]">Any change here starts a new playbook with a clean record; the current one is archived.</p>}
               </>
             )}
           </div>
         )}
+        {error && <div className="mt-2 border border-[#ff4757]/30 bg-[#ff4757]/10 p-2 text-[10.5px] leading-snug text-[#ff8a95]">{error}</div>}
       </div>
+
+      {/* every playbook it has run, with the record it earned */}
+      {pb && pb.history.length > 0 && (
+        <div className="mt-3 border-t border-white/6 pt-2.5">
+          <button
+            onClick={() => setShowHistory((v) => !v)}
+            className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#5f7089] transition hover:text-[#d7e3f0]"
+          >
+            <History className="h-3.5 w-3.5" /> {showHistory ? "hide" : "show"} previous playbooks ({pb.history.length})
+          </button>
+          {showHistory && (
+            <div className="mt-2 space-y-2">
+              {pb.history.map((h) => (
+                <HistoryRow key={h.no} h={h} isAdmin={isAdmin} onRestore={() => { void call("POST", { restore: h.no }); }} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* self improvement log */}
       {agent.improvements.length > 0 && (
@@ -244,5 +344,29 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
         </div>
       )}
     </Panel>
+  );
+}
+
+function HistoryRow({ h, isAdmin, onRestore }: { h: PlaybookHistoryC; isAdmin?: boolean; onRestore: () => void }) {
+  const st = STANDING[h.standing.status];
+  return (
+    <div className="border-l border-white/15 pl-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8fa3bd]">
+        <span className="font-bold text-[#d7e3f0]">#{h.no}</span>
+        <span>{SOURCE[h.source] ?? h.source}</span>
+        <span className="text-[#5f7089]">{dayOf(h.startedAt)} → {h.endedAt ? dayOf(h.endedAt) : "…"}</span>
+        <Chip tone={st.tone}>{st.label}</Chip>
+      </div>
+      <RecordLine r={h} className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#5f7089]" />
+      {h.note && <div className="text-[10.5px] leading-snug text-[#8fa3bd]">{h.note}</div>}
+      {isAdmin && (
+        <button
+          onClick={onRestore}
+          className="clip-tag mt-1 flex items-center gap-1.5 border border-[#9d7bff]/35 bg-[#9d7bff]/10 px-2 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#9d7bff] transition hover:bg-[#9d7bff]/20"
+        >
+          <RotateCcw className="h-3 w-3" /> run this playbook again
+        </button>
+      )}
+    </div>
   );
 }
