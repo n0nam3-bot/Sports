@@ -10,6 +10,7 @@ import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
 import { isLogRun, runKind, splitRuns } from "./ledger";
+import { LedgerExport } from "./ledger-export";
 
 function profit(p: PredC): number {
   if (p.outcome === "win") return p.units * (p.odds > 0 ? p.odds / 100 : 100 / -p.odds);
@@ -326,6 +327,7 @@ export default function RunsView({
         actually got, lives in <b className="text-[#37ff8b]">My Bets</b>. (The record window is the latest 50 runs that released a pick;
         passes and repeat-only runs live in the <b className="text-[#8fa3bd]">Log</b>.)
       </p>
+      <LedgerExport engine={engine} />
       </>
       ) : (
         <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-[#5f7089]">
