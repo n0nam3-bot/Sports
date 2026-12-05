@@ -171,6 +171,12 @@ The Ledger's own P/L assumes *every* pick was bet at the suggested stake and pri
 price floor for model-priced picks), so it is labelled as such. Use the **engine filter** there to
 compare the new engine against legacy results.
 
+**Copy this ledger as text** (under the Ledger's stats, or `/api/ledger/export`) puts the Ledger on your
+clipboard as a short piece of plain text: the record **against what the prices taken needed to break even**
+(the same test the bucket gate uses — overall, by sport, by market, by price source and by engine), then one
+row per graded pick. It covers every graded pick in the database, not just the latest 50 runs, and it never
+contains a workspace id. Handy for pasting into a chat or a spreadsheet.
+
 ## Data — free + keyless
 ESPN public JSON feeds: slates, odds (spread / ML / totals), injury reports, ESPN's matchup projection,
 scoreboards, boxscores, and for MMA the core API (fighter career stats, bout results, per-fight strike and
