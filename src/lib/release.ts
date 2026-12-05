@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.5.0",
+  version: "5.5.1",
   name: "Playbook Lab",
-  built: "2026-11-30",
+  built: "2026-12-04",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -21,6 +21,8 @@ export const RELEASE = {
     versionedPlaybooks: true,
     playbookLadders: true,
     honestAgentPrompts: true,
+    // ledger (5.5.1)
+    ledgerExport: true,
     // MMA
     mmaJointModel: true,
     mmaMoneyline: true,
