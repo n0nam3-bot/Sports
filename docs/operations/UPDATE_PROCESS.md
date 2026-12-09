@@ -11,7 +11,7 @@ Writes / replaces complete files + removes approved paths
         ↓
 Actions removes processed ZIPs and commits the result to main
         ↓
-Vercel ignoreCommand compares the commit's changed paths
+Vercel runs `bash scripts/vercel-ignore-build.sh` to compare changed paths
         ├─ app / build input changed → build and deploy
         └─ upload / docs / automation only → skip build
 ```
@@ -38,15 +38,15 @@ The workflow is `.github/workflows/unpack-update.yml`. It watches `uploads/*.zip
 
 ## Vercel build filtering
 
-The organization ZIP replaces `vercel.json`, preserves the daily cron at `/api/cron/daily` (`0 14 * * *`), and adds `ignoreCommand`.
+The deployed `vercel.json` preserves the daily cron at `/api/cron/daily` (`0 14 * * *`) and sets `ignoreCommand` to `bash scripts/vercel-ignore-build.sh` (35 characters, below Vercel’s 256-character limit). The path-comparison logic lives in the tracked shell helper rather than in the JSON string.
 
 - Exit code **0** from `ignoreCommand` tells Vercel to skip the build.
 - Exit code **1** tells Vercel to continue with the build.
-- The command compares `HEAD^` with `HEAD`. It skips commits that only touch uploads, project docs, or GitHub automation. It builds when `src/`, `public/`, package / lock files, Next / TypeScript / CSS / lint / Drizzle configuration or `vercel.json` changes.
+- The helper compares `HEAD^` with `HEAD`. It skips commits that only touch uploads, project docs, or GitHub automation. It builds when `src/`, `public/`, package / lock files, Next / TypeScript / CSS / lint / Drizzle configuration, `vercel.json` or the helper itself changes.
 - The command first checks that `HEAD^` exists; if the parent or Git diff cannot be resolved, it exits non-zero so Vercel builds rather than silently skipping a potentially important change.
-- The first extraction adds / updates `vercel.json`, so that one deployment is expected to build. Subsequent upload-only and docs-only commits should skip.
+- The first correction changes `vercel.json` and adds the helper, so that deployment is expected to build. Subsequent upload-only and docs-only commits should skip.
 
-Confirm these behaviours in the first live Actions summary and Vercel deployment log. The design is not considered live-verified until that first run has completed successfully.
+The original inline command failed because its 424-character value exceeded Vercel’s 256-character schema limit. This helper-script form addresses that validation error. Confirm the correction in the Vercel deployment log and then verify the skip/build outcomes. The design is not considered live-verified until those checks complete.
 
 ## Protected workflow and Pages decision
 

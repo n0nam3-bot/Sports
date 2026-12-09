@@ -5,5 +5,5 @@
       "schedule": "0 14 * * *"
     }
   ],
-  "ignoreCommand": "git rev-parse --verify HEAD^ >/dev/null 2>&1 || exit 1; git diff --quiet HEAD^ HEAD -- src public package.json package-lock.json npm-shrinkwrap.json pnpm-lock.yaml pnpm-workspace.yaml yarn.lock bun.lock bun.lockb .npmrc .nvmrc .node-version .vercelignore next.config.* middleware.* proxy.* instrumentation.* next-env.d.ts tsconfig*.json postcss.config.* tailwind.config.* eslint.config.* drizzle.config.* drizzle vercel.json"
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh"
 }

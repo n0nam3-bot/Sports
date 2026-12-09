@@ -109,7 +109,8 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 ## Repository-level modules / scripts
 
 - `package.json` — dev, build, lint, typecheck, test and test typecheck commands.
-- `vercel.json` — Vercel cron and ignored build step.
+- `vercel.json` — Vercel daily cron and short ignored-build command.
+- `scripts/vercel-ignore-build.sh` — changed-path filter for Vercel; skips upload/docs/workflow-only commits and fails open (build) if Git comparison is unavailable.
 - `.github/workflows/unpack-update.yml` — protected ZIP inbox workflow (separate installation).
 - `src/lib/release.ts` — release marker and features returned by `/api/version`.
 - `HANDOFF.md`, `AGENTS.md`, `PROJECT_MAP.md`, `PROJECT_BIBLE.md` — operating records and project documentation.

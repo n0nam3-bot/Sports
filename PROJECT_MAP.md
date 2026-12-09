@@ -25,7 +25,8 @@
 | `PROJECT_BIBLE.md` | Full living project manual, issue register, roadmap, decisions and changelog. |
 | `AGENTS.md` | Permanent AI working rules. |
 | `README.md` | Product overview and public repo landing page. |
-| `vercel.json` | Vercel daily cron and changed-path build filter. |
+| `vercel.json` | Vercel daily cron and short helper-script build-filter command. |
+| `scripts/vercel-ignore-build.sh` | Fail-open Vercel ignored-build decision based on changed app/build-input paths. |
 | `package.json` | Scripts and dependency declarations. |
 | `next.config.ts` | Next.js configuration. |
 | `drizzle.config.ts`, `drizzle.config.json` | Drizzle tooling configuration. |
@@ -79,7 +80,7 @@ src/
 
 ## Repository hygiene
 
-The 23 historical one-shot `patch_*.py` / `fix_*.py` / `rewrite_scope.js` root files are obsolete and unreferenced by the application. They are removed by the repository-organization update; do not recreate them. Keep required Next.js / TypeScript / PostCSS / Drizzle configuration files at the root because their tooling expects those paths. The two Drizzle config files remain a tracked follow-up (K-12), not part of this cleanup.
+The 23 historical one-shot `patch_*.py` / `fix_*.py` / `rewrite_scope.js` root files were obsolete and unreferenced by the application. They were removed by the repository-organization update; do not recreate them. Keep required Next.js / TypeScript / PostCSS / Drizzle configuration files at the root because their tooling expects those paths. The two Drizzle config files remain a tracked follow-up (K-12), not part of this cleanup.
 
 ## Data-flow ownership
 

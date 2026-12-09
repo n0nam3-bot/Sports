@@ -8,10 +8,10 @@
 |---|---|
 | Repository | [n0nam3-bot/Sports](https://github.com/n0nam3-bot/Sports), public, branch `main` |
 | Application | v5.5.1 **Playbook Lab**; engine v5; playbook v6. See `src/lib/release.ts`. |
-| Last verified `main` before this delivery | `7978ed2fcd1808985b8bc2b04637aee9e3ec691d` (ZIP-workflow update and `uploads/.gitkeep` initialization are newer than the app source baseline). |
+| Last verified `main` before this delivery | `5346bb297b928cfe8b2b186d73403b2085eb5bfd` (repository-organization ZIP extracted successfully; 23 obsolete root scripts were removed and the structured documentation was added). |
 | Application source baseline | `d8286d666e153d845a2f6f64c72752902504d23a`; app release code has not changed since the recorded v5.5.1 build. |
-| Upload inbox | `uploads/` exists. The currently installed workflow extracts complete files but does not yet support file deletions. A replacement workflow is supplied separately with this delivery. |
-| Vercel | Public `vercel.json` still has the daily `/api/cron/daily` schedule only. The organization ZIP includes the replacement with `ignoreCommand`; the filter becomes active after extraction. |
+| Upload inbox | `uploads/` and the deletion-capable `.github/workflows/unpack-update.yml` are active. The workflow uses the repository secret `NEONSLIP_GITHUB_TOKEN`; the organization ZIP was extracted successfully. |
+| Vercel | The organization ZIP preserved the daily cron but its inline `ignoreCommand` exceeded Vercel’s 256-character limit, so deployment validation failed. This correction moves the logic to `scripts/vercel-ignore-build.sh` and uses the short command `bash scripts/vercel-ignore-build.sh`. Live Vercel acceptance is pending. |
 | Recorded app checks | At v5.5.1: 275/275 tests, app and test typechecks, and `next build` passed; lint had 4 errors + 1 warning (K-04). Historical baseline only, not freshly rerun for this documentation/automation update. |
 
 ## Read these project records
@@ -41,13 +41,10 @@
 
 ## Current infrastructure update
 
-The repository-organization package is prepared against the public source baseline above. It removes 23 obsolete root-level one-shot patch/fix scripts that the existing handoff identifies as unreferenced and unsafe, replaces the oversized/stale README with a short landing page, and installs a structured documentation set. It does not change application source or betting behaviour.
+The repository-organization ZIP was extracted successfully at commit `5346bb297b928cfe8b2b186d73403b2085eb5bfd`. The 23 obsolete root-level one-shot patch/fix scripts were removed, the README was shortened, and the structured documentation / Project Bible were added. The deletion-capable upload workflow and `NEONSLIP_GITHUB_TOKEN` secret are active. No application source or betting behaviour changed.
 
-Before uploading that package, the owner must:
-1. Replace `.github/workflows/unpack-update.yml` with the separately supplied workflow companion.
-2. Add the repository Actions secret `NEONSLIP_GITHUB_TOKEN` using a fine-grained token limited to this repository with **Contents: Read and write**. This makes the extraction commit a normal authenticated push so downstream Git integrations, including Vercel, can react.
-3. Upload the organization ZIP to `uploads/` and confirm the Actions run succeeds. The ZIP includes the updated `vercel.json` (preserving the daily cron and adding `ignoreCommand`), so this first extraction is expected to trigger one build.
+The first Vercel deployment exposed a configuration issue: the inline `ignoreCommand` was 424 characters, exceeding Vercel’s 256-character schema limit. This correction keeps the daily cron and changes `ignoreCommand` to `bash scripts/vercel-ignore-build.sh` (35 characters). The helper compares `HEAD^` with `HEAD`, skips upload/docs/workflow-only commits, and proceeds with a build for app/build-input changes. If history or diff evaluation fails, it fails open and builds.
 
-After setup, future updates require only uploading the supplied ZIP into `uploads/`. App-source or build-input changes trigger a Vercel build; upload-only, docs-only and workflow-only commits are intended to be skipped. NEONSLIP is a Next.js/Vercel app, not a GitHub Pages project.
+**Next owner action:** upload the correction ZIP into `uploads/` and commit it. The extraction workflow should apply `vercel.json`, `scripts/vercel-ignore-build.sh`, and the updated project records. Because the Vercel configuration and helper are build inputs, the correction deployment should build; confirm that Vercel accepts the schema. Future upload-only and documentation-only commits should skip, while application changes should build.
 
-See `docs/operations/OWNER_GUIDE.md`, `docs/operations/UPDATE_PROCESS.md`, and `PROJECT_BIBLE.md` for the full detail. The first use of the replacement workflow and the live Vercel ignore decision remain unverified until the owner completes the steps above.
+After this correction, normal updates require only uploading the supplied ZIP into `uploads/` from the phone. NEONSLIP is a Next.js/Vercel app; GitHub Pages is not its production host. See `docs/operations/OWNER_GUIDE.md`, `docs/operations/UPDATE_PROCESS.md`, and `PROJECT_BIBLE.md` for the full detail.
