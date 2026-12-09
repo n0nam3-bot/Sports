@@ -1,3 +1,99 @@
+name: Unpack NEONSLIP update ZIPs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'uploads/*.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neonslip-upload-main
+  cancel-in-progress: false
+
+jobs:
+  unpack:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Validate and extract update packages
+        id: extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile, BadZipFile
+          import os, stat, tempfile
+
+          ROOT = Path.cwd().resolve()
+          INBOX = ROOT / "uploads"
+          MAX_ARCHIVE = 25 * 1024 * 1024
+          MAX_UNPACKED = 100 * 1024 * 1024
+          MAX_FILES = 2000
+          PROTECTED_DIRS = {".git", "node_modules", ".next", ".vercel"}
+          SAFE_ENV_EXAMPLES = {".env.example", ".env.sample", ".env.template"}
+          SECRET_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".p7b", ".p7c", ".keystore"}
+          archives = sorted(INBOX.glob("*.zip")) if INBOX.exists() else []
+          INBOX.mkdir(parents=True, exist_ok=True)
+
+          if not archives:
+              (INBOX / ".gitkeep").touch(exist_ok=True)
+              print("No update ZIP found; uploads/ inbox initialised.")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write("## NEONSLIP upload inbox initialised\nNo ZIP package was present. `uploads/.gitkeep` was created.\n")
+              raise SystemExit(0)
+
+          staged = []
+          seen = {}
+          total_unpacked = 0
+          total_files = 0
+          archive_names = []
+
+          def validate_name(raw_name):
+              if not raw_name or "\\" in raw_name or raw_name.startswith("/"):
+                  raise ValueError(f"Unsafe archive path: {raw_name!r}")
+              trimmed = raw_name[:-1] if raw_name.endswith("/") else raw_name
+              if not trimmed or (len(trimmed) >= 2 and trimmed[1] == ":"):
+                  raise ValueError(f"Unsafe archive path: {raw_name!r}")
+              parts = trimmed.split("/")
+              if any(part in ("", ".", "..") for part in parts):
+                  raise ValueError(f"Unsafe archive path: {raw_name!r}")
+              if any("\x00" in part for part in parts):
+                  raise ValueError(f"NUL in archive path: {raw_name!r}")
+              lower = [part.lower() for part in parts]
+              if any(part in PROTECTED_DIRS for part in lower):
+                  raise ValueError(f"Protected path: {raw_name}")
+              if lower[0] == "uploads":
+                  raise ValueError("Update packages may not write to uploads/.")
+              if len(lower) >= 2 and lower[0] == ".github" and lower[1] == "workflows":
+                  raise ValueError("Workflow files are protected; install them separately through GitHub.")
+              if any(part.startswith(".env") for part in lower):
+                  candidate = "/".join(parts)
+                  if len(parts) != 1 or parts[0] not in SAFE_ENV_EXAMPLES:
+                      raise ValueError(f"Environment / secret file is blocked: {candidate}")
+              suffix = PurePosixPath(trimmed).suffix.lower()
+              if suffix in SECRET_SUFFIXES:
+                  raise ValueError(f"Private-key / certificate file is blocked: {raw_name}")
+              if PurePosixPath(trimmed).name.lower() in {"id_rsa", "id_ed25519", "authorized_keys", "credentials.json"}:
+                  raise ValueError(f"Credential file is blocked: {raw_name}")
+              return PurePosixPath(*parts), "/".join(parts).casefold()
+
+          # Validate every archive and stage its bytes before modifying the checkout.
+          with tempfile.TemporaryDirectory(prefix="neonslip-zip-stage-") as temp_dir:
+              temp_root = Path(temp_dir)
+              staged_paths = []
+              for archive in archives:
                   if archive.stat().st_size > MAX_ARCHIVE:
                       raise ValueError(f"Archive exceeds {MAX_ARCHIVE // (1024 * 1024)} MB: {archive.name}")
                   try:
