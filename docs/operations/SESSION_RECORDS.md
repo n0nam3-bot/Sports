@@ -1,0 +1,70 @@
+# NEONSLIP — Session Records and Continuity Protocol
+
+## Purpose
+
+Every development session must leave the public repository self-explanatory. A later chat should be able to verify the previous delivery from public `main` and continue without relying on chat history, asking the owner to re-upload a ZIP, or guessing what was changed.
+
+## Record authority
+
+- `HANDOFF.md` — short, current operating snapshot and next-session entrypoint.
+- `PROJECT_BIBLE.md` — canonical long-form product / technical reference, issue register, roadmap, decisions and append-only changelog.
+- `AGENTS.md` — permanent rules for how contributors and AI agents work.
+- `PROJECT_MAP.md` and focused `docs/` pages — navigation and topic-specific details.
+- `LAST_DELIVERY.json` — machine-readable manifest of the latest update package: base SHA, exact paths, checks and statuses for the next chat to verify.
+- Source code, tests, Git history and the current public `main` branch are authoritative when a record is stale. Reconcile the records in the same delivery.
+
+## Before a session changes code
+
+1. Resolve the current 40-character `main` SHA. Prefer clone / `git ls-remote`; if Git transport is unavailable, use a cache-busted GitHub `commit/main.patch`, then fetch complete files pinned to that SHA.
+2. Read `HANDOFF.md`, `AGENTS.md`, `PROJECT_MAP.md`, `docs/README.md`, this document, `LAST_DELIVERY.json`, and relevant Bible / focused-doc sections.
+3. Compare current `main` with the manifest's `baseMainSha` and expected file list. Inspect commits after that base and identify the Actions extraction commit.
+4. Verify that every listed file is present at the expected path and matches the intended update; confirm deletions, successful ZIP cleanup and the latest changelog state. Use source / commit evidence for repository contents. Treat Actions extraction, Vercel deployment and live runtime as separate checks.
+5. If any expected part is absent, incorrect or only partly applied, stop unrelated development and resolve the delivery first. Once verified, continue with the owner's task in the same chat. Never request the repository archive or a previously delivered ZIP.
+
+## Every delivery is one documentation-and-code transaction
+
+Before generating the ZIP:
+
+1. Record the exact full base `main` SHA used to prepare the update. Do not invent the future extraction commit SHA.
+2. Update `HANDOFF.md` with the actual current state and next steps.
+3. Update `PROJECT_BIBLE.md`: relevant current-state sections, known-issue status, roadmap, decisions where needed, and one new dated changelog entry. Preserve all older historical entries.
+4. Update `LAST_DELIVERY.json` with the base SHA, delivery ID/date, exact added / updated / deleted paths, checks actually run, deployment evidence and owner actions still pending.
+5. Update affected focused docs. Update `PROJECT_MAP.md` / source inventory only when paths, modules, routes, tests or ownership change.
+6. Include complete copies of all changed documentation and code in the **same delta ZIP**. Do not send documentation separately from the code for the same task.
+
+## Evidence labels
+
+Use explicit labels, with a date or evidence reference when available:
+
+- `PASS` — directly observed or reproduced by the current session's check.
+- `FAIL` — directly observed failure; include the cause / log summary.
+- `OWNER-CONFIRMED` — the owner explicitly reports success, but the assistant did not independently inspect the provider state.
+- `PENDING` — an owner action or external check has not happened yet.
+- `NOT RUN` — the check was not performed; state why.
+- `HISTORICAL` — carried over from a prior test run and not repeated now.
+
+Do not treat a successful ZIP extraction as proof of a Vercel deployment. Do not treat a passing Vercel deployment as proof that every ignore/build path was exercised. Do not treat a build as proof that live APIs, database connectivity, ESPN, providers or phone layouts work.
+
+## Changelog entry template
+
+Each new `PROJECT_BIBLE.md` entry should include:
+
+```text
+### YYYY-MM-DD — Change title (application release / no app release)
+- Base main SHA: <40-character SHA used to prepare the delivery>
+- Changed: <complete repo-relative file list; identify added / deleted files>
+- Why: <owner request or reason>
+- Behaviour / decision: <what changed and what explicitly did not change>
+- Verified: <commands and exact results; or NOT RUN with reason>
+- Actions extraction: <PASS / PENDING / FAIL / OWNER-CONFIRMED>
+- Vercel: <PASS / PENDING / FAIL / OWNER-CONFIRMED / NOT APPLICABLE>
+- Live / phone acceptance: <status and evidence>
+- Release: <version or no app release>
+- Remaining: <open issue IDs, unfinished checks, next step>
+```
+
+When the next chat verifies the previous package, report that verification before proceeding. In the next documentation update, record any newly established extraction SHA or verification result; never alter a historical entry to claim evidence that was not available at the time.
+
+## Owner upload flow
+
+The owner uses a phone and GitHub's web UI. Deliver one ZIP with exact repository-relative paths; the owner uploads the ZIP into `uploads/` and commits it. GitHub Actions performs extraction and commits the resulting files. Do not ask the owner to unzip it or upload individual files. Workflow definitions remain protected and are installed separately through GitHub's web UI.

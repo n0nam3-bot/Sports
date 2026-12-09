@@ -13,6 +13,8 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 ## Operations
 - [`operations/OWNER_GUIDE.md`](operations/OWNER_GUIDE.md) — phone-only one-time setup and routine ZIP upload steps.
 - [`operations/UPDATE_PROCESS.md`](operations/UPDATE_PROCESS.md) — GitHub Actions extraction, archive contract and Vercel ignored-build behaviour.
+- [`operations/SESSION_RECORDS.md`](operations/SESSION_RECORDS.md) — how every delivery updates the project record and how the next chat verifies it.
+- [`operations/LAST_DELIVERY.json`](operations/LAST_DELIVERY.json) — exact file manifest and base SHA to verify before new work.
 
 ## Decisions
 - [`decisions/001-phone-first-release-flow.md`](decisions/001-phone-first-release-flow.md) — why the repository uses ZIP-inbox extraction, explicit deletion manifests and Vercel changed-path filtering.
@@ -20,4 +22,4 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.
 
-**Maintenance:** every code delivery updates HANDOFF, PROJECT_BIBLE and any affected focused docs. Update `PROJECT_MAP.md` and `SOURCE_INVENTORY.md` whenever paths, modules, routes, tests or ownership change.
+**Maintenance:** every delivery updates HANDOFF, PROJECT_BIBLE, `LAST_DELIVERY.json` and any affected focused docs in the same ZIP as code changes. The next chat verifies the manifest against public `main` before proceeding. Update `PROJECT_MAP.md` and `SOURCE_INVENTORY.md` whenever paths, modules, routes, tests or ownership change.

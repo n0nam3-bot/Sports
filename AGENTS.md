@@ -7,7 +7,8 @@
 2. Read `HANDOFF.md`, this file, `PROJECT_MAP.md`, `docs/README.md`, `docs/architecture/INVARIANTS.md`, `docs/architecture/SOURCE_INVENTORY.md`, and the relevant sections of `PROJECT_BIBLE.md`.
 3. Compare current `main` and its commit history with the latest Bible changelog. Inspect unrecorded commits, full files, imports/callers, tests and workflow contracts before editing.
 4. The owner works from a phone using GitHub's web UI only. Never require local Git, terminal commands, a desktop unzipper or the GitHub extension. Give short click-by-click instructions only for owner actions.
-5. If the owner gives a clear task, proceed within scope. If there is no task, report current state, top roadmap item, related known issues and decisions needed; wait for direction.
+5. Before starting new work, verify the prior package using `docs/operations/LAST_DELIVERY.json`: resolve current `main`, confirm the recorded base SHA is an ancestor, inspect the extraction commit, and verify every expected file / deletion is present. Check Actions, Vercel and live-app evidence separately. If the package is incomplete, diagnose it before unrelated work. Never ask for the prior ZIP.
+6. If the owner gives a clear task, proceed within scope. If there is no task, report current state, top roadmap item, related known issues and decisions needed; wait for direction.
 
 ## Product and engineering invariants
 - Passing is valid. Never force picks, increase pick volume, lower thresholds, turn forecasts into bets or change staking/selection behaviour without explicit approval and regression coverage.
@@ -22,12 +23,14 @@
 ## Changes and project records
 - Make the smallest requested change. Every behaviour change needs focused tests. Preserve existing owner changes and do not perform unrelated refactors.
 - Update `src/lib/release.ts` for an application release when application code / behaviour changes. Do **not** bump it for documentation or automation-only work; do not bump engine or playbook versions unless their behaviour changes.
-- Every delivery updates `HANDOFF.md`, `PROJECT_BIBLE.md` (current state, known issues, roadmap and dated changelog), and affected focused docs. Update `PROJECT_MAP.md` / `SOURCE_INVENTORY.md` when paths or responsibilities change.
+- Every delivery updates `HANDOFF.md`, `PROJECT_BIBLE.md` (current state, known issues, roadmap and dated changelog), `docs/operations/LAST_DELIVERY.json`, and affected focused docs in the **same ZIP** as code changes. Follow `docs/operations/SESSION_RECORDS.md`. Update `PROJECT_MAP.md` / `SOURCE_INVENTORY.md` when paths or responsibilities change.
+- Each Bible changelog entry records the 40-character base `main` SHA, exact changed / added / deleted paths, purpose and behaviour impact, checks actually run, Actions extraction status, Vercel status, live acceptance status, release impact, and remaining work. Preserve older entries; never overwrite history.
+- Do not predict the post-extraction commit SHA. The last-delivery manifest records the base SHA and expected file paths; the next chat resolves the actual `main` SHA and verifies the extraction before proceeding.
 - State separately what was verified in source, automated tests, GitHub Actions, Vercel and the live app. Never claim a deployment without evidence.
 - Never create one-shot `patch_*.py` / `fix_*.py` files. The 23 historical root scripts are being removed; do not restore them or replace them with another pile of root scripts.
 
 ## Phone-first ZIP contract
-- Deliver one delta-only ZIP containing complete copies of changed/new files at exact repository-relative paths, plus the updated project records. No full-repo copy, wrapper folder, patch/diff scripts, dependencies, build output or secrets.
+- Deliver one delta-only ZIP containing complete copies of changed/new files at exact repository-relative paths, plus updated `HANDOFF.md`, `PROJECT_BIBLE.md`, `docs/operations/LAST_DELIVERY.json`, and affected project records. No full-repo copy, wrapper folder, patch/diff scripts, dependencies, build output or secrets.
 - The owner uploads the ZIP itself into `uploads/` through GitHub on a phone. Do not ask the owner to unzip it or upload inner files individually.
 - Deletions use a root-level `NEONSLIP_DELETE.txt` inside the ZIP: one exact repo-relative file path per line; blank lines and `#` comment lines are ignored. The workflow consumes (does not extract) this manifest and validates every path before applying any write or deletion.
 - Never put `.github/workflows/`, `uploads/`, `.git/`, `.env` values, credentials, key/certificate files, dependency folders or build output in an ordinary update ZIP. The workflow is protected and must be installed / replaced separately through GitHub's web UI.

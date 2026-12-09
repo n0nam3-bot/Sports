@@ -23,6 +23,7 @@
 | `docs/` | Focused product, architecture, operations, decisions and quality references. |
 | `HANDOFF.md` | Concise session entrypoint and current operational snapshot. |
 | `PROJECT_BIBLE.md` | Full living project manual, issue register, roadmap, decisions and changelog. |
+| `docs/operations/LAST_DELIVERY.json` | Machine-readable latest package manifest for next-session verification. |
 | `AGENTS.md` | Permanent AI working rules. |
 | `README.md` | Product overview and public repo landing page. |
 | `vercel.json` | Vercel daily cron and short helper-script build-filter command. |
@@ -44,7 +45,9 @@ docs/
   README.md                documentation index
   product/                 product behaviour and scope
   architecture/            system flow, invariants and file inventory
-  operations/              phone workflow, ZIP extraction and deployment
+  operations/              phone workflow, ZIP extraction, deployment and session records
+    SESSION_RECORDS.md     per-delivery documentation and next-chat verification protocol
+    LAST_DELIVERY.json     exact paths and base SHA of the latest update package
   quality/                 tests and acceptance criteria
   decisions/               dated architecture and workflow decisions
 ```

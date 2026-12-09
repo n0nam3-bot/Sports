@@ -1,30 +1,29 @@
 # NEONSLIP — Owner Guide (Phone / GitHub UI)
 
-## Current status and next correction
+## Current status
 
-The `uploads/` folder, deletion-capable workflow and `NEONSLIP_GITHUB_TOKEN` secret are already installed. The repository-organization ZIP extracted successfully. Its first Vercel deployment failed because the inline `ignoreCommand` exceeded Vercel’s 256-character limit. The correction ZIP replaces it with the short command `bash scripts/vercel-ignore-build.sh` and preserves the daily cron.
-
-1. Open `uploads/` in the Sports repository.
-2. Tap **Add file → Upload files**, select the Vercel correction ZIP, and commit to `main`. Do not unzip it on your phone.
-3. Open **Actions → Unpack NEONSLIP update ZIPs** and confirm extraction succeeds.
-4. Check Vercel Deployments. The correction changes `vercel.json` and adds the helper script, so this deployment should run a build. Confirm the schema error is gone. Later upload-only / documentation-only commits should skip; app-code / build-input changes should build.
-5. After a successful deployment, check `/api/version`, `/api/health` and `/api/diag` if runtime verification is needed.
+The `uploads/` folder, deletion-capable workflow and `NEONSLIP_GITHUB_TOKEN` secret are installed. The repository reorganization and Vercel helper correction have been extracted. The owner confirmed that the corrected Vercel deployment passed. The remaining infrastructure check is to verify that documentation/upload-only commits skip Vercel builds and application/build-input changes still trigger them.
 
 ## Normal updates
 
-1. Open the repository on your phone and open `uploads/`.
-2. Tap **Add file → Upload files** and select the update ZIP.
-3. Tap **Commit changes**.
-4. Check the Actions run. If the package changed app code or build inputs, also check Vercel Deployments.
+1. Open the Sports repository on your phone and open `uploads/`.
+2. Tap **Add file → Upload files** and select the update ZIP provided for the current task.
+3. Tap **Commit changes** to `main`.
+4. Open **Actions → Unpack NEONSLIP update ZIPs** and confirm the extraction run succeeds.
+5. Check Vercel Deployments only when the package changes application code or build inputs, or when a deployment check is specifically being performed.
 
-No local terminal, local ZIP extraction, GitHub extension or manual upload of individual files is required.
+Do not unzip the package on your phone or upload its inner files one by one. Do not upload the ZIP to any folder other than `uploads/`.
+
+## What the next chat does
+
+Each ZIP contains the changed code and updated project records together. `HANDOFF.md` is the short status; `PROJECT_BIBLE.md` contains the full history; `docs/operations/LAST_DELIVERY.json` lists the exact paths and base commit for the latest package. The next chat checks that manifest against public `main`, verifies that the files were extracted, and then proceeds with your task. You do not need to upload the repository archive or a previous delivery ZIP.
 
 ## If an upload fails
 
 - A validation failure leaves the original ZIP in `uploads/` and applies no package files.
 - Open the failed Actions run and share the error text. Do not extract or modify the ZIP on your phone.
 - If the workflow reports a missing token, add / correct the `NEONSLIP_GITHUB_TOKEN` repository secret, then rerun the failed workflow from the Actions page.
-- A failed Vercel build is separate from a failed extraction. The previous `ignoreCommand` schema error was caused by a value longer than 256 characters; the helper-script correction is intended to resolve that specific error.
+- A failed Vercel build is separate from a failed extraction. Share the Vercel error text; do not assume an Actions pass proves deployment success.
 
 ## Protected paths and token safety
 

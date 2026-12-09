@@ -46,7 +46,7 @@ The deployed `vercel.json` preserves the daily cron at `/api/cron/daily` (`0 14 
 - The command first checks that `HEAD^` exists; if the parent or Git diff cannot be resolved, it exits non-zero so Vercel builds rather than silently skipping a potentially important change.
 - The first correction changes `vercel.json` and adds the helper, so that deployment is expected to build. Subsequent upload-only and docs-only commits should skip.
 
-The original inline command failed because its 424-character value exceeded Vercel’s 256-character schema limit. This helper-script form addresses that validation error. Confirm the correction in the Vercel deployment log and then verify the skip/build outcomes. The design is not considered live-verified until those checks complete.
+The original inline command failed because its 424-character value exceeded Vercel’s 256-character schema limit. The owner confirmed that the helper-script correction deployed successfully, so Vercel accepted the corrected configuration. This does **not** independently verify both path-filter outcomes: a docs/upload-only commit must be observed skipping a build, and an application/build-input commit must be observed proceeding with a build. Until those separate checks are completed, record the helper policy as source-reviewed / locally tested and the live skip/build behaviour as pending.
 
 ## Protected workflow and Pages decision
 
@@ -61,3 +61,9 @@ A green extraction run proves only that GitHub applied the package. A Vercel dep
 - `/api/diag` — database, ESPN, MMA and LLM diagnostics.
 
 Do not put a deploy-hook URL, PAT, API key or any other credential in the repository or an update ZIP.
+
+## Project-record continuity
+
+Every delivery updates `HANDOFF.md`, `PROJECT_BIBLE.md`, `docs/operations/LAST_DELIVERY.json` and affected focused docs in the same ZIP as code changes. `PROJECT_BIBLE.md` is the full historical record; `HANDOFF.md` is the short current-state entrypoint; `LAST_DELIVERY.json` records the exact file paths and 40-character base `main` SHA for the most recent package.
+
+At the start of the next chat, resolve current public `main`, compare it with the manifest's base SHA, inspect the intervening commits, and verify every listed path / deletion and the extraction commit before proceeding. If the package is incomplete, diagnose it first. Never ask the owner for the repository ZIP or a prior update ZIP. The full rules and changelog template are in [`SESSION_RECORDS.md`](SESSION_RECORDS.md).

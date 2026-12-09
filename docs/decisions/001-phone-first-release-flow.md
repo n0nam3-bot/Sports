@@ -1,6 +1,6 @@
 # ADR 001 — Phone-first update and deployment flow
 
-- **Status:** Adopted; first live verification pending.
+- **Status:** Adopted; extraction and corrected Vercel deployment confirmed (Vercel pass owner-reported); live path-filter skip/build cases remain pending.
 - **Date:** 2026-12-09.
 - **Scope:** Repository maintenance and deployment automation only. No application behaviour or betting logic changes.
 
@@ -26,7 +26,8 @@ The owner maintains NEONSLIP from a phone and uses GitHub's web UI. Downloading 
 - ZIP validation failures leave the package in `uploads/` and apply no contents.
 - GitHub token setup is a one-time owner action. The PAT is stored only as an Actions secret.
 - The first Vercel build after the extraction installs the changed `vercel.json` is expected; later docs/upload commits should be skipped.
-- A passing extraction run, a Vercel deployment, and live API acceptance remain separate verification points.
+- A passing extraction run, a Vercel deployment, live ignore/build path checks, and runtime API acceptance are separate verification points. The owner confirmed the corrected Vercel deployment passed; docs-only skip and app-change build behaviour still require direct verification.
+- Every delivery updates the Handoff, Project Bible and latest-delivery manifest together. The next chat verifies the manifest against public `main` before proceeding; see [`../operations/SESSION_RECORDS.md`](../operations/SESSION_RECORDS.md).
 
 ## Revisit when
 
