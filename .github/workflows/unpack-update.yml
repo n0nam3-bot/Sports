@@ -1,0 +1,117 @@
+                  if archive.stat().st_size > MAX_ARCHIVE:
+                      raise ValueError(f"Archive exceeds {MAX_ARCHIVE // (1024 * 1024)} MB: {archive.name}")
+                  try:
+                      zf = ZipFile(archive)
+                  except BadZipFile as exc:
+                      raise ValueError(f"Invalid ZIP archive: {archive.name}") from exc
+                  with zf:
+                      for info in zf.infolist():
+                          if info.is_dir():
+                              # Directory entries are validated too; content paths are handled below.
+                              validate_name(info.filename)
+                              continue
+                          total_files += 1
+                          total_unpacked += info.file_size
+                          if total_files > MAX_FILES:
+                              raise ValueError(f"Packages contain more than {MAX_FILES} files.")
+                          if total_unpacked > MAX_UNPACKED:
+                              raise ValueError("Combined uncompressed size exceeds 100 MB.")
+                          if info.flag_bits & 0x1:
+                              raise ValueError(f"Encrypted ZIP entry is not allowed: {info.filename}")
+                          mode = (info.external_attr >> 16) & 0o170000
+                          if mode not in (0, stat.S_IFREG):
+                              raise ValueError(f"Symlink / special file is blocked: {info.filename}")
+                          rel, key = validate_name(info.filename)
+                          if key in seen:
+                              raise ValueError(f"Duplicate / case-colliding ZIP destination: {info.filename} (also {seen[key]})")
+                          seen[key] = info.filename
+                          # Do not allow differently-cased collisions with files already in the repo.
+                          existing = ROOT.joinpath(*rel.parts)
+                          if existing.exists():
+                              same_spelling = existing.relative_to(ROOT).as_posix() == rel.as_posix()
+                              if not same_spelling:
+                                  raise ValueError(f"Case-colliding destination with existing repo file: {info.filename}")
+                          dest = temp_root.joinpath(*rel.parts)
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          with zf.open(info, "r") as src, dest.open("wb") as out:
+                              copied = 0
+                              while True:
+                                  chunk = src.read(1024 * 1024)
+                                  if not chunk:
+                                      break
+                                  copied += len(chunk)
+                                  if copied > info.file_size:
+                                      raise ValueError(f"ZIP entry expanded beyond its declared size: {info.filename}")
+                                  out.write(chunk)
+                          if copied != info.file_size:
+                              raise ValueError(f"ZIP entry size mismatch: {info.filename}")
+                          permission_bits = (info.external_attr >> 16) & 0o777
+                          staged_paths.append((rel, dest, permission_bits))
+                  archive_names.append(archive.name)
+
+              if not staged_paths:
+                  raise ValueError("The ZIP package(s) contain no files.")
+
+              # Preflight every destination before applying any file.
+              file_keys = {rel.as_posix().casefold() for rel, _, _ in staged_paths}
+              for rel, _, _ in staged_paths:
+                  for parent in rel.parents:
+                      parent_name = parent.as_posix()
+                      if parent_name == ".":
+                          break
+                      if parent_name.casefold() in file_keys:
+                          raise ValueError(f"File / directory path collision inside update packages: {rel}")
+                  cursor = ROOT
+                  for part in rel.parts[:-1]:
+                      cursor = cursor / part
+                      if cursor.is_symlink():
+                          raise ValueError(f"Destination traverses a repository symlink: {rel}")
+                      if cursor.exists() and not cursor.is_dir():
+                          raise ValueError(f"A parent path is an existing file: {rel}")
+                      resolved_cursor = cursor.resolve()
+                      if ROOT != resolved_cursor and ROOT not in resolved_cursor.parents:
+                          raise ValueError(f"Destination escapes the repository: {rel}")
+                  target = ROOT.joinpath(*rel.parts)
+                  if target.is_symlink():
+                      raise ValueError(f"Cannot overwrite a symlink in the repository: {rel}")
+                  if target.exists() and not target.is_file():
+                      raise ValueError(f"Destination exists but is not a regular file: {rel}")
+                  resolved_parent = target.parent.resolve()
+                  if ROOT != resolved_parent and ROOT not in resolved_parent.parents:
+                      raise ValueError(f"Destination escapes the repository: {rel}")
+
+              # All packages and destinations passed validation; now apply their complete files.
+              for rel, staged_file, permission_bits in staged_paths:
+                  target = ROOT.joinpath(*rel.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(staged_file.read_bytes())
+                  # Git only tracks the executable bit; normalise all other permissions.
+                  target.chmod(0o755 if permission_bits & 0o111 else 0o644)
+
+          for archive in archives:
+              archive.unlink()
+          (INBOX / ".gitkeep").touch(exist_ok=True)
+          changed = [rel.as_posix() for rel, _, _ in staged_paths]
+          print("Applied files:")
+          for item in changed:
+              print(f" - {item}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## NEONSLIP ZIP extraction succeeded\n\n")
+              summary.write("**Processed packages:** " + ", ".join(archive_names) + "\n\n")
+              summary.write("**Files extracted:**\n")
+              summary.write("".join(f"- `{item}`\n" for item in changed))
+          PY
+
+      - name: Commit extracted project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Apply uploaded NEONSLIP update package"
+            git push origin HEAD:main
+          fi
