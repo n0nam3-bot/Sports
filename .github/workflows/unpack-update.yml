@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: neonslip-upload-main
@@ -19,80 +19,175 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Require repository-scoped push token
+        shell: bash
+        env:
+          NEONSLIP_GITHUB_TOKEN: ${{ secrets.NEONSLIP_GITHUB_TOKEN }}
+        run: |
+          if [[ -z "$NEONSLIP_GITHUB_TOKEN" ]]; then
+            echo "::error::Add the NEONSLIP_GITHUB_TOKEN Actions secret (fine-grained token, Sports repository only, Contents read/write) before processing uploads."
+            exit 1
+          fi
+
       - name: Check out main
         uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: true
+          token: ${{ secrets.NEONSLIP_GITHUB_TOKEN }}
 
       - name: Validate and extract update packages
-        id: extract
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          python3 - <<'PYTHON'
           from pathlib import Path, PurePosixPath
           from zipfile import ZipFile, BadZipFile
-          import os, stat, tempfile
+          import os
+          import shutil
+          import stat
+          import subprocess
+          import tempfile
 
           ROOT = Path.cwd().resolve()
           INBOX = ROOT / "uploads"
+          DELETE_MANIFEST = "NEONSLIP_DELETE.txt"
           MAX_ARCHIVE = 25 * 1024 * 1024
           MAX_UNPACKED = 100 * 1024 * 1024
           MAX_FILES = 2000
+          MAX_DELETE_PATHS = 300
+          MAX_DELETE_MANIFEST = 64 * 1024
           PROTECTED_DIRS = {".git", "node_modules", ".next", ".vercel"}
           SAFE_ENV_EXAMPLES = {".env.example", ".env.sample", ".env.template"}
           SECRET_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".p7b", ".p7c", ".keystore"}
+
           archives = sorted(INBOX.glob("*.zip")) if INBOX.exists() else []
           INBOX.mkdir(parents=True, exist_ok=True)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
+
+          def summary(text):
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as handle:
+                      handle.write(text)
+
 
           if not archives:
               (INBOX / ".gitkeep").touch(exist_ok=True)
-              print("No update ZIP found; uploads/ inbox initialised.")
-              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                  summary.write("## NEONSLIP upload inbox initialised\nNo ZIP package was present. `uploads/.gitkeep` was created.\n")
+              print("No update ZIP found; uploads/ inbox is already initialised.")
+              summary("## NEONSLIP upload inbox\nNo ZIP package was present; no files changed.\n")
               raise SystemExit(0)
 
-          staged = []
-          seen = {}
-          total_unpacked = 0
-          total_files = 0
-          archive_names = []
 
-          def validate_name(raw_name):
+          def validate_repo_path(raw_name):
               if not raw_name or "\\" in raw_name or raw_name.startswith("/"):
                   raise ValueError(f"Unsafe archive path: {raw_name!r}")
-              trimmed = raw_name[:-1] if raw_name.endswith("/") else raw_name
-              if not trimmed or (len(trimmed) >= 2 and trimmed[1] == ":"):
-                  raise ValueError(f"Unsafe archive path: {raw_name!r}")
-              parts = trimmed.split("/")
+              if raw_name.endswith("/"):
+                  raise ValueError(f"A deletion / file path may not end in '/': {raw_name!r}")
+              if len(raw_name) >= 2 and raw_name[1] == ":":
+                  raise ValueError(f"Drive-qualified path is blocked: {raw_name!r}")
+              parts = raw_name.split("/")
               if any(part in ("", ".", "..") for part in parts):
-                  raise ValueError(f"Unsafe archive path: {raw_name!r}")
+                  raise ValueError(f"Unsafe path segment: {raw_name!r}")
               if any("\x00" in part for part in parts):
-                  raise ValueError(f"NUL in archive path: {raw_name!r}")
+                  raise ValueError(f"NUL in path: {raw_name!r}")
               lower = [part.lower() for part in parts]
               if any(part in PROTECTED_DIRS for part in lower):
                   raise ValueError(f"Protected path: {raw_name}")
               if lower[0] == "uploads":
-                  raise ValueError("Update packages may not write to uploads/.")
+                  raise ValueError("Update packages may not write to or delete uploads/.")
               if len(lower) >= 2 and lower[0] == ".github" and lower[1] == "workflows":
                   raise ValueError("Workflow files are protected; install them separately through GitHub.")
               if any(part.startswith(".env") for part in lower):
-                  candidate = "/".join(parts)
                   if len(parts) != 1 or parts[0] not in SAFE_ENV_EXAMPLES:
-                      raise ValueError(f"Environment / secret file is blocked: {candidate}")
-              suffix = PurePosixPath(trimmed).suffix.lower()
+                      raise ValueError(f"Environment / secret file is blocked: {raw_name}")
+              if any(part.lower() == DELETE_MANIFEST.lower() for part in parts):
+                  raise ValueError(f"{DELETE_MANIFEST} is reserved for the root deletion manifest.")
+              suffix = PurePosixPath(raw_name).suffix.lower()
               if suffix in SECRET_SUFFIXES:
                   raise ValueError(f"Private-key / certificate file is blocked: {raw_name}")
-              if PurePosixPath(trimmed).name.lower() in {"id_rsa", "id_ed25519", "authorized_keys", "credentials.json"}:
+              if PurePosixPath(raw_name).name.lower() in {
+                  "id_rsa", "id_ed25519", "authorized_keys", "credentials.json"
+              }:
                   raise ValueError(f"Credential file is blocked: {raw_name}")
               return PurePosixPath(*parts), "/".join(parts).casefold()
 
-          # Validate every archive and stage its bytes before modifying the checkout.
+
+          def assert_safe_target(rel, require_existing=False):
+              cursor = ROOT
+              for part in rel.parts[:-1]:
+                  cursor = cursor / part
+                  if cursor.is_symlink():
+                      raise ValueError(f"Repository path traverses a symlink: {rel}")
+                  if cursor.exists() and not cursor.is_dir():
+                      raise ValueError(f"A parent path is not a directory: {rel}")
+                  resolved = cursor.resolve()
+                  if resolved != ROOT and ROOT not in resolved.parents:
+                      raise ValueError(f"Path escapes repository: {rel}")
+              target = ROOT.joinpath(*rel.parts)
+              if target.is_symlink():
+                  raise ValueError(f"Cannot overwrite or delete a symlink: {rel}")
+              if target.exists() and not target.is_file():
+                  raise ValueError(f"Target is not a regular file: {rel}")
+              parent = target.parent.resolve()
+              if parent != ROOT and ROOT not in parent.parents:
+                  raise ValueError(f"Target escapes repository: {rel}")
+              if require_existing and not target.is_file():
+                  raise ValueError(f"Deletion target does not exist as a regular file: {rel}")
+              return target
+
+
+          def existing_case_map():
+              result = {}
+              for current, dirs, files in os.walk(ROOT):
+                  current_path = Path(current)
+                  dirs[:] = [d for d in dirs if d not in PROTECTED_DIRS]
+                  for name in dirs + files:
+                      path = current_path / name
+                      if path.is_symlink():
+                          continue
+                      rel = path.relative_to(ROOT).as_posix()
+                      result.setdefault(rel.casefold(), set()).add(rel)
+              return result
+
+
+          case_map = existing_case_map()
+          staged_paths = []
+          delete_paths = []
+          write_seen = {}
+          delete_seen = {}
+          staged_component_spellings = {}
+          archive_names = []
+          total_unpacked = 0
+          total_files = 0
+
+
+          def check_existing_case_spelling(rel):
+              """Reject case-only changes to any existing directory or file component."""
+              for index in range(1, len(rel.parts) + 1):
+                  prefix = PurePosixPath(*rel.parts[:index]).as_posix()
+                  spellings = case_map.get(prefix.casefold(), set())
+                  if spellings and prefix not in spellings:
+                      raise ValueError(
+                          f"Case-colliding path component: {prefix} (existing: {', '.join(sorted(spellings))})"
+                      )
+
+
+          def check_staged_component_spelling(rel):
+              """Reject inconsistent casing between different paths in the same package set."""
+              for index in range(1, len(rel.parts) + 1):
+                  prefix = PurePosixPath(*rel.parts[:index]).as_posix()
+                  key = prefix.casefold()
+                  previous = staged_component_spellings.get(key)
+                  if previous and previous != prefix:
+                      raise ValueError(f"Case-colliding package paths: {previous} and {prefix}")
+                  staged_component_spellings[key] = prefix
+
           with tempfile.TemporaryDirectory(prefix="neonslip-zip-stage-") as temp_dir:
               temp_root = Path(temp_dir)
-              staged_paths = []
+
+              # Read and validate every archive before touching the repository checkout.
               for archive in archives:
                   if archive.stat().st_size > MAX_ARCHIVE:
                       raise ValueError(f"Archive exceeds {MAX_ARCHIVE // (1024 * 1024)} MB: {archive.name}")
@@ -100,12 +195,16 @@ jobs:
                       zf = ZipFile(archive)
                   except BadZipFile as exc:
                       raise ValueError(f"Invalid ZIP archive: {archive.name}") from exc
+
+                  archive_manifest_seen = False
                   with zf:
                       for info in zf.infolist():
                           if info.is_dir():
-                              # Directory entries are validated too; content paths are handled below.
-                              validate_name(info.filename)
+                              raw_dir = info.filename[:-1] if info.filename.endswith("/") else info.filename
+                              if raw_dir:
+                                  validate_repo_path(raw_dir)
                               continue
+
                           total_files += 1
                           total_unpacked += info.file_size
                           if total_files > MAX_FILES:
@@ -117,20 +216,49 @@ jobs:
                           mode = (info.external_attr >> 16) & 0o170000
                           if mode not in (0, stat.S_IFREG):
                               raise ValueError(f"Symlink / special file is blocked: {info.filename}")
-                          rel, key = validate_name(info.filename)
-                          if key in seen:
-                              raise ValueError(f"Duplicate / case-colliding ZIP destination: {info.filename} (also {seen[key]})")
-                          seen[key] = info.filename
-                          # Do not allow differently-cased collisions with files already in the repo.
-                          existing = ROOT.joinpath(*rel.parts)
-                          if existing.exists():
-                              same_spelling = existing.relative_to(ROOT).as_posix() == rel.as_posix()
-                              if not same_spelling:
-                                  raise ValueError(f"Case-colliding destination with existing repo file: {info.filename}")
+
+                          if info.filename == DELETE_MANIFEST:
+                              if archive_manifest_seen:
+                                  raise ValueError(f"Duplicate {DELETE_MANIFEST} in {archive.name}")
+                              archive_manifest_seen = True
+                              if info.file_size > MAX_DELETE_MANIFEST:
+                                  raise ValueError(f"{DELETE_MANIFEST} exceeds the size limit.")
+                              try:
+                                  manifest_text = zf.read(info).decode("utf-8-sig")
+                              except UnicodeDecodeError as exc:
+                                  raise ValueError(f"{DELETE_MANIFEST} must be UTF-8 text.") from exc
+                              if "\x00" in manifest_text:
+                                  raise ValueError(f"NUL byte in {DELETE_MANIFEST}.")
+                              for line_number, raw_line in enumerate(manifest_text.splitlines(), start=1):
+                                  entry = raw_line.strip()
+                                  if not entry or entry.startswith("#"):
+                                      continue
+                                  if len(delete_paths) >= MAX_DELETE_PATHS:
+                                      raise ValueError(f"Deletion manifest exceeds {MAX_DELETE_PATHS} paths.")
+                                  rel, key = validate_repo_path(entry)
+                                  if key in delete_seen:
+                                      raise ValueError(
+                                          f"Duplicate / case-colliding deletion at {archive.name}:{line_number}: {entry}"
+                                      )
+                                  delete_seen[key] = f"{archive.name}:{line_number}"
+                                  delete_paths.append((rel, archive.name, line_number))
+                              continue
+
+                          rel, key = validate_repo_path(info.filename)
+                          if key in write_seen:
+                              raise ValueError(
+                                  f"Duplicate / case-colliding ZIP destination: {info.filename} (also {write_seen[key]})"
+                              )
+                          write_seen[key] = info.filename
+
+                          # Reject case-only collisions in existing path components and this package set.
+                          check_existing_case_spelling(rel)
+                          check_staged_component_spelling(rel)
+
                           dest = temp_root.joinpath(*rel.parts)
                           dest.parent.mkdir(parents=True, exist_ok=True)
+                          copied = 0
                           with zf.open(info, "r") as src, dest.open("wb") as out:
-                              copied = 0
                               while True:
                                   chunk = src.read(1024 * 1024)
                                   if not chunk:
@@ -145,65 +273,85 @@ jobs:
                           staged_paths.append((rel, dest, permission_bits))
                   archive_names.append(archive.name)
 
-              if not staged_paths:
-                  raise ValueError("The ZIP package(s) contain no files.")
+              if not staged_paths and not delete_paths:
+                  raise ValueError("The ZIP package(s) contain no files or deletion entries.")
 
-              # Preflight every destination before applying any file.
-              file_keys = {rel.as_posix().casefold() for rel, _, _ in staged_paths}
+              # A ZIP may not contain a file and a child path beneath that file.
+              staged_file_keys = {rel.as_posix().casefold() for rel, _, _ in staged_paths}
               for rel, _, _ in staged_paths:
                   for parent in rel.parents:
                       parent_name = parent.as_posix()
-                      if parent_name == ".":
-                          break
-                      if parent_name.casefold() in file_keys:
-                          raise ValueError(f"File / directory path collision inside update packages: {rel}")
-                  cursor = ROOT
-                  for part in rel.parts[:-1]:
-                      cursor = cursor / part
-                      if cursor.is_symlink():
-                          raise ValueError(f"Destination traverses a repository symlink: {rel}")
-                      if cursor.exists() and not cursor.is_dir():
-                          raise ValueError(f"A parent path is an existing file: {rel}")
-                      resolved_cursor = cursor.resolve()
-                      if ROOT != resolved_cursor and ROOT not in resolved_cursor.parents:
-                          raise ValueError(f"Destination escapes the repository: {rel}")
-                  target = ROOT.joinpath(*rel.parts)
-                  if target.is_symlink():
-                      raise ValueError(f"Cannot overwrite a symlink in the repository: {rel}")
-                  if target.exists() and not target.is_file():
-                      raise ValueError(f"Destination exists but is not a regular file: {rel}")
-                  resolved_parent = target.parent.resolve()
-                  if ROOT != resolved_parent and ROOT not in resolved_parent.parents:
-                      raise ValueError(f"Destination escapes the repository: {rel}")
+                      if parent_name != "." and parent_name.casefold() in staged_file_keys:
+                          raise ValueError(f"File/directory path collision inside package set: {parent_name} and {rel}")
 
-              # All packages and destinations passed validation; now apply their complete files.
+              # No file may be both written and deleted, or be an ancestor of the other.
+              for delete_rel, archive_name, line_number in delete_paths:
+                  delete_key = delete_rel.as_posix().casefold()
+                  for write_rel, _, _ in staged_paths:
+                      write_key = write_rel.as_posix().casefold()
+                      if (
+                          write_key == delete_key
+                          or write_key.startswith(delete_key + "/")
+                          or delete_key.startswith(write_key + "/")
+                      ):
+                          raise ValueError(
+                              f"Write/delete path conflict: {write_rel} and {delete_rel} "
+                              f"({archive_name}:{line_number})"
+                          )
+
+              # Preflight all writes and deletions before applying any of them.
+              for rel, _, _ in staged_paths:
+                  assert_safe_target(rel)
+              for rel, archive_name, line_number in delete_paths:
+                  check_existing_case_spelling(rel)
+                  target = assert_safe_target(rel, require_existing=True)
+                  tracked = subprocess.run(
+                      ["git", "ls-files", "--error-unmatch", "--", rel.as_posix()],
+                      cwd=ROOT,
+                      stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL,
+                      check=False,
+                  )
+                  if tracked.returncode != 0:
+                      raise ValueError(f"Deletion target is not a tracked repository file: {rel}")
+
+              # All archives, write paths and deletion targets are safe. Apply them together.
               for rel, staged_file, permission_bits in staged_paths:
                   target = ROOT.joinpath(*rel.parts)
                   target.parent.mkdir(parents=True, exist_ok=True)
-                  target.write_bytes(staged_file.read_bytes())
-                  # Git only tracks the executable bit; normalise all other permissions.
+                  shutil.copyfile(staged_file, target)
                   target.chmod(0o755 if permission_bits & 0o111 else 0o644)
+
+              for rel, _, _ in delete_paths:
+                  ROOT.joinpath(*rel.parts).unlink()
 
           for archive in archives:
               archive.unlink()
           (INBOX / ".gitkeep").touch(exist_ok=True)
+
           changed = [rel.as_posix() for rel, _, _ in staged_paths]
-          print("Applied files:")
+          deleted = [rel.as_posix() for rel, _, _ in delete_paths]
+          print("Extracted / replaced files:")
           for item in changed:
               print(f" - {item}")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## NEONSLIP ZIP extraction succeeded\n\n")
-              summary.write("**Processed packages:** " + ", ".join(archive_names) + "\n\n")
-              summary.write("**Files extracted:**\n")
-              summary.write("".join(f"- `{item}`\n" for item in changed))
-          PY
+          print("Deleted files:")
+          for item in deleted:
+              print(f" - {item}")
+          summary("## NEONSLIP ZIP extraction succeeded\n\n")
+          summary("**Processed packages:** " + ", ".join(archive_names) + "\n\n")
+          summary("**Added / replaced:**\n" + "".join(f"- `{item}`\n" for item in changed) + "\n")
+          summary("**Deleted:**\n" + "".join(f"- `{item}`\n" for item in deleted))
+          PYTHON
 
       - name: Commit extracted project files
         shell: bash
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_ACTOR_ID: ${{ github.actor_id }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to commit."
