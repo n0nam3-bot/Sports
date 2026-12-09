@@ -1,0 +1,36 @@
+# NEONSLIP — Architecture & Product Invariants
+
+These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full reasoning and examples.
+
+## Product and selection
+1. Passing is a valid result. Never force picks, pad a card, or lower release thresholds without explicit owner approval and a dated changelog entry.
+2. A forecast is not a bet. A forecast has no stake; only a selected BET receives units.
+3. A lean is exactly `units === 0`. A play must have positive units; a lean must never affect the Ledger record, P/L, agent ratings or track-record gates.
+4. Market probability is the prior. Do not replace the market-anchored process with an unconstrained model.
+5. LLMs are bounded reviewers, never pickers or the source of truth. The deterministic core must function without any user LLM key.
+6. Preserve price provenance: sportsbook-posted price and model-derived price must remain distinguishable.
+7. Preserve fractional-Kelly sizing, unit rounding, daily / per-game / per-bet caps, correlation guards and sport-specific validation.
+
+## Ledger and data integrity
+8. One wager is one Ledger row. `dedupeKey` is the identity; never duplicate a wager or count it twice in records.
+9. Re-runs must respect existing wagers / ledger identity. Log-only runs must not contaminate the Ledger.
+10. Forecast grading and bet grading remain distinct. Do not grade or count an unpriced game as a market-comparable forecast.
+11. Database changes are additive and idempotent. Update both `src/db/schema.ts` and `src/lib/schema.ts`; use `ADD COLUMN IF NOT EXISTS` / equivalent safe DDL and cover upgrades in `tests/schema-upgrade.test.ts`.
+12. Do not lower stored playbook settings below built-in safety bounds. Playbook upgrades archive prior versions; do not reset records accidentally.
+
+## Security and privacy
+13. Visitor LLM keys travel only in the `x-neonslip-keys` header for one request. Never persist, echo or log them.
+14. Never serialize `ownerId` / workspace ID; use `scrub()` before output. Treat workspace IDs as credentials.
+15. Never expose server environment variables. `CRON_SECRET` is a credential. Keep `/api/cron/daily` fail-closed (503 if neither `CRON_SECRET` nor approved admin path is configured).
+16. Preserve request validation, admin gating, workspace isolation and secret redaction.
+
+## Versions and delivery
+17. `PROMPT_VERSION` changes can archive/reset playbook lifecycle state; change only with explicit scope and migration/test coverage. `ENGINE_VERSION` changes must be deliberate and tied to actual engine behaviour.
+18. Bump `src/lib/release.ts` when application code or user-visible application behaviour changes. Documentation / workflow / deployment-only work does not create an application release; do not change engine / playbook versions unless their behaviour changes.
+19. Every release updates HANDOFF, PROJECT_BIBLE changelog/status, relevant docs and path inventories. Source commit, Actions result, Vercel deployment and live API are distinct proof points.
+20. Deliver complete repo-relative files in one delta-only ZIP. Owner uploads it directly into `uploads/`; no local extraction. Never include `.github/workflows/`, secrets, generated folders or the whole repository in an ordinary package.
+
+## Protected automation
+21. The ZIP extractor may not write `.git/`, `uploads/`, `.github/workflows/`, `.env` secrets, dependency folders, build output, symlinks or unsafe archive paths.
+22. Workflow changes are installed separately using GitHub's web UI. The repo is a Next.js/Vercel application; do not add a GitHub Pages deployment workflow.
+23. Vercel ignored-build logic must fail open (build) if Git history or the path comparison cannot be resolved. Upload-only / docs-only commits may skip; app / dependency / build-config changes must build.

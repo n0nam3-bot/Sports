@@ -1,0 +1,119 @@
+# NEONSLIP — Source Inventory
+
+Generated from the delivered source tree matching the recorded public `main` baseline. Refresh this file whenever routes, modules, components or tests are added, moved or deleted.
+
+## App routes and pages
+
+- `src/app/api/agents/route.ts` — GET roster / playbooks; PATCH reviewer prompt; POST reset / restore (admin-gated).
+- `src/app/api/bets/route.ts` — Personal tracker GET / POST / PATCH / DELETE and CSV export.
+- `src/app/api/cron/daily/route.ts` — Protected daily forecasts and grading; fail-closed.
+- `src/app/api/diag/route.ts` — Runtime diagnostics across DB, ESPN, MMA and LLM providers.
+- `src/app/api/forecasts/route.ts` — Read forecast rows for the requested date.
+- `src/app/api/grade/route.ts` — Settle pending plays and grade forecasts.
+- `src/app/api/health/route.ts` — Health probe.
+- `src/app/api/keys/test/route.ts` — Probe visitor-supplied LLM keys.
+- `src/app/api/ledger/export/route.ts` — Privacy-safe Ledger text / CSV export.
+- `src/app/api/runs/[id]/route.ts` — Fetch a run and picks for UI polling.
+- `src/app/api/runs/public/route.ts` — Legacy public run feed; UI no longer calls its GET path.
+- `src/app/api/runs/route.ts` — List runs and launch a new pipeline run.
+- `src/app/api/scoreboard/route.ts` — Forecast skill / market comparison / calibration.
+- `src/app/api/setup/route.ts` — Bootstrap schema and seed agent roster.
+- `src/app/api/slate/route.ts` — Fetch game board for selected date / sports.
+- `src/app/api/version/route.ts` — Expose application release and feature marker.
+- `src/app/globals.css` — Next.js page / layout / global application styling.
+- `src/app/layout.tsx` — Next.js page / layout / global application styling.
+- `src/app/page.tsx` — Next.js page / layout / global application styling.
+
+## Components
+
+- `src/components/agents-view.tsx` — Agent roster, standing, playbook and history UI.
+- `src/components/app-shell.tsx` — Top-level state, tabs, launch / poll / grade flow and view coordination.
+- `src/components/bet-control.tsx` — Personal bet controls.
+- `src/components/forecast-panel.tsx` — All Games forecast panel.
+- `src/components/keys-modal.tsx` — Visitor AI key / workspace modal.
+- `src/components/keys.ts` — Client key storage / request wrapper helpers.
+- `src/components/ledger-export.tsx` — Ledger text copy control and clipboard fallback.
+- `src/components/ledger.ts` — Pure Ledger / Log classification and counting rules.
+- `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
+- `src/components/runs-view.tsx` — Prediction Ledger / Log view and Ledger export action.
+- `src/components/scoreboard-view.tsx` — Scoreboard and admin daily-job action.
+- `src/components/types.ts` — Client-side API response type mirror.
+- `src/components/ui.tsx` — Shared UI primitives.
+- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays and leans.
+
+## Database
+
+- `src/db/index.ts` — Lazy PostgreSQL pool / database proxy.
+- `src/db/schema.ts` — Drizzle tables / JSON types.
+
+## Domain and infrastructure modules
+
+- `src/lib/agents.ts` — Database-backed reviewer playbook lifecycle, seeding, reset / restore, credit and automatic ladders.
+- `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
+- `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
+- `src/lib/combat.ts` — Shared fighter-strength helper.
+- `src/lib/daily.ts` — Daily forecast / grade job and ET date handling.
+- `src/lib/discipline.ts` — Strict / Standard / Loose selection configuration.
+- `src/lib/edge.ts` — De-vig, EV, Kelly, probability and stake math.
+- `src/lib/engine.ts` — End-to-end slate, candidate, review, selection, persistence and forecast orchestration.
+- `src/lib/espn.ts` — ESPN site-API fetches and sports payload parsing.
+- `src/lib/fighter-stats.ts` — ESPN core API fighter / bout / post-fight stats.
+- `src/lib/forecast.ts` — Forecast types, Brier score, market comparison and calibration.
+- `src/lib/grading.ts` — Team and MMA wager settlement.
+- `src/lib/health.ts` — Track-record gates and statistical standing.
+- `src/lib/ledger-export.ts` — Ledger text / CSV export with privacy-safe reporting.
+- `src/lib/llm.ts` — Optional provider routing and per-request visitor key header.
+- `src/lib/markets.ts` — Market catalogue and focus filters.
+- `src/lib/mma-model.ts` — Joint MMA probability model and market functions.
+- `src/lib/mma-picks.ts` — MMA candidate generation and market / base-rate floors.
+- `src/lib/owner.ts` — Owner / workspace identity helpers.
+- `src/lib/playbook.ts` — Playbook settings, standings and stricter-only ladder decisions.
+- `src/lib/release.ts` — Public release marker and feature manifest.
+- `src/lib/review.ts` — Bounded LLM reviewer constraints.
+- `src/lib/roster.ts` — Agent roster, specs, prompts and PROMPT_VERSION.
+- `src/lib/schema.ts` — Idempotent runtime SQL schema bootstrap / upgrades.
+- `src/lib/scrub.ts` — Private owner / workspace data redaction.
+- `src/lib/selection.ts` — Council selection, caps, sizing, leans and near-misses.
+- `src/lib/team-model.ts` — Market-anchored team-sports probability and candidate model.
+
+## Tests and fixtures
+
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. Tests must be kept aligned with behaviour and source paths.
+
+- `tests/bets.test.ts`
+- `tests/daily-job.test.ts`
+- `tests/edge.test.ts`
+- `tests/espn-parse.test.ts`
+- `tests/fake-espn.ts`
+- `tests/forecast.test.ts`
+- `tests/grading.test.ts`
+- `tests/helpers.ts`
+- `tests/ledger-export.integration.test.ts`
+- `tests/ledger-export.test.ts`
+- `tests/ledger.test.ts`
+- `tests/legacy-schema.ts`
+- `tests/markets.test.ts`
+- `tests/mma-model.test.ts`
+- `tests/mma-picks.test.ts`
+- `tests/pipeline.integration.test.ts`
+- `tests/playbook.test.ts`
+- `tests/playbooks.integration.test.ts`
+- `tests/playbooks.pipeline.test.ts`
+- `tests/preload-fake-espn.ts`
+- `tests/review.test.ts`
+- `tests/schema-retry.test.ts`
+- `tests/schema-upgrade.test.ts`
+- `tests/selection.test.ts`
+- `tests/team-model.test.ts`
+
+## Repository-level modules / scripts
+
+- `package.json` — dev, build, lint, typecheck, test and test typecheck commands.
+- `vercel.json` — Vercel cron and ignored build step.
+- `.github/workflows/unpack-update.yml` — protected ZIP inbox workflow (separate installation).
+- `src/lib/release.ts` — release marker and features returned by `/api/version`.
+- `HANDOFF.md`, `AGENTS.md`, `PROJECT_MAP.md`, `PROJECT_BIBLE.md` — operating records and project documentation.
+
+## Navigation rule
+
+Before editing any path, read the whole current file and trace imports/callers/tests from the current commit SHA. This inventory is a map, not proof that a symbol has no other runtime references.
