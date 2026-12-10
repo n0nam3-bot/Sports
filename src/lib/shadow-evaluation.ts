@@ -42,9 +42,14 @@ export interface ShadowEvaluationRecord {
   createdAt: Date | string;
 }
 
+/**
+ * Drizzle timestamp columns accept Date values on insert. Keep the persisted /
+ * serialized record flexible (Date | string), but never pass that wider shape
+ * directly to `insert(shadowEvaluations).values(...)`.
+ */
 export type NewShadowEvaluation = Omit<ShadowEvaluationRecord,
-  "id" | "outcome" | "finalScore" | "gradedAt" | "createdAt"
-> & { createdAt?: Date };
+  "id" | "outcome" | "finalScore" | "gradedAt" | "createdAt" | "startTime"
+> & { startTime: Date; createdAt?: Date };
 
 /** The aggregate needs no matchup, pick, line, start-time or grading-payload fields. */
 export type ShadowAuditRecord = Pick<ShadowEvaluationRecord,
@@ -127,7 +132,7 @@ function latestUnique(rows: ShadowAuditRecord[]): ShadowAuditRecord[] {
   return [...newest.values()];
 }
 
-function summarizeDiscipline(rows: ShadowEvaluationRecord[]): ShadowBucketSummary {
+function summarizeDiscipline(rows: ShadowAuditRecord[]): ShadowBucketSummary {
   const out = emptyBucket();
   out.candidates = rows.length;
   let modelSquared = 0;
@@ -161,8 +166,8 @@ function summarizeDiscipline(rows: ShadowEvaluationRecord[]): ShadowBucketSummar
   return out;
 }
 
-function summarizeReviewers(rows: ShadowEvaluationRecord[]): ShadowReviewerSummary[] {
-  const byAgent = new Map<string, ShadowEvaluationRecord[]>();
+function summarizeReviewers(rows: ShadowAuditRecord[]): ShadowReviewerSummary[] {
+  const byAgent = new Map<string, ShadowAuditRecord[]>();
   for (const row of rows) byAgent.set(row.agent, [...(byAgent.get(row.agent) ?? []), row]);
   return [...byAgent.entries()].map(([agent, records]) => {
     const trims = records.filter((r) => r.variant === "trim");

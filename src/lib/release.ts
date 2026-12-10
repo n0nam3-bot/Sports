@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.10.0",
-  name: "Prospective Strategy Shadow Lab",
-  built: "2026-12-09",
+  version: "5.10.1",
+  name: "Shadow Lab Drizzle Timestamp Insert Fix",
+  built: "2026-12-10",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -85,6 +85,7 @@ export const RELEASE = {
     shadowSettlementUsesProductionGradingRules: true,
     shadowRosterAggregateOnly: true,
     shadowBookPricedYieldOnly: true,
+    shadowInsertTimestampDateContract: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

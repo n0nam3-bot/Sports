@@ -139,3 +139,10 @@ Before shipping an update-pipeline change:
 - Verify the public Roster response contains only aggregate-required columns / metrics. Confirm no matchup, pick, line, grade payload, run id, owner id, reviewer text or credentials are serialized.
 - Confirm model-priced observations are excluded from hypothetical yield; pending, pushes and voids are excluded from decisive hit rate / return; repeated slate candidates are counted once.
 - Use prospective, settled book-priced samples to compare Standard and Loose. Treat under-20 book-priced decisions as provisional. No shadow statistic automatically changes live release rules.
+
+
+## v5.10.1 Shadow Lab timestamp insert contract
+
+- `NewShadowEvaluation.startTime` must be a JavaScript `Date` because Drizzle's `timestamp(..., { withTimezone: true })` insert value type accepts `Date`, not `Date | string`. Keep the broader `ShadowEvaluationRecord.startTime` type for rows that may be serialized / deserialized; do not reuse it as an insert type.
+- `tests/shadow-evaluation.test.ts` includes a TypeScript `@ts-expect-error` assertion proving that a string cannot be assigned to `NewShadowEvaluation["startTime"]`. The actual row factory in `src/lib/engine.ts` already creates `new Date(c.game.startTime)`; the defect was the wider annotation, not a runtime timestamp conversion.
+- Acceptance: strict application typecheck and `next build` must pass on Vercel. Focused shadow aggregation tests and changed-file syntax checks are supplemental and do not replace the full typecheck.

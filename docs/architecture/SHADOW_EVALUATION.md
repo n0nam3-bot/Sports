@@ -36,8 +36,10 @@ The Lab is an evidence tool, not a bet generator and not an automatic optimizer.
 
 - `shadow_evaluations` is separate from `predictions` and `user_bets`. It has no `owner_id` field and is linked to its run with a cascading foreign key.
 - `src/db/schema.ts` and `src/lib/schema.ts` define the table and indexes. The runtime bootstrap is additive and idempotent; `pre_review_selected` is added with `ADD COLUMN IF NOT EXISTS` for existing installations.
+- Drizzle timestamp columns require `Date` values on insert. `ShadowEvaluationRecord` may accept `Date | string` for persisted / serialized records, but `NewShadowEvaluation.startTime` is intentionally narrowed to `Date` so the full candidate array matches the database insert contract.
 - `gradeShadowEvaluations()` updates only `shadow_evaluations`. It never updates Ledger outcomes, P/L, agent ratings, playbook evidence or auto-upgrade state.
 - `/api/agents` selects only the aggregate-required columns and sends only `ShadowAuditSummary` counts / metrics to the browser. It does not load or serialize matchup names, picks, lines, grading payloads, run IDs, owner IDs, prompts, reviewer text or credentials.
+- `aggregateShadowAudit()`, its discipline summarizer and reviewer summarizer accept `ShadowAuditRecord`, the same restricted projection shape. Do not widen these helpers to the full persisted record to resolve a type mismatch; the public projection intentionally omits private candidate fields.
 - Capture and grading are best-effort. A shadow write or provider failure must never block an actual War Room card, Ledger write, bet grading or forecast grading.
 
 ## Interpretation and acceptance

@@ -99,7 +99,7 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/scoreboard-bets.test.ts` — positive-stake market filtering, Ledger deduplication, settled W-L and BET calibration.
 - `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), and single-open date toggle.
 - `tests/schema-upgrade.test.ts` — verifies full pregame snapshot and shadow-evaluation table bootstrap, additive column upgrade, idempotent identity indexes and JSONB persistence.
-- `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only) and initially-selected veto eligibility.
+- `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only), initially-selected veto eligibility and compile-time Date-only Drizzle insert contract.
 - `tests/grading.test.ts`
 - `tests/helpers.ts`
 - `tests/ledger-export.integration.test.ts`

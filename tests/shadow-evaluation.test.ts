@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateShadowAudit, shadowProfitPerUnit, type ShadowEvaluationRecord } from "../src/lib/shadow-evaluation";
+import { aggregateShadowAudit, shadowProfitPerUnit, type NewShadowEvaluation, type ShadowEvaluationRecord } from "../src/lib/shadow-evaluation";
+
+// Compile-time contract: Drizzle timestamp inserts must remain Date-only even
+// though persisted / serialized ShadowEvaluationRecord values accept strings.
+const validInsertTimestamp: NewShadowEvaluation["startTime"] = new Date("2026-12-10T23:00:00Z");
+void validInsertTimestamp;
+// @ts-expect-error A string timestamp is valid for serialized records, not DB inserts.
+const invalidInsertTimestamp: NewShadowEvaluation["startTime"] = "2026-12-10T23:00:00Z";
+void invalidInsertTimestamp;
 
 const base = (overrides: Partial<ShadowEvaluationRecord> = {}): ShadowEvaluationRecord => ({
   runId: 1,
