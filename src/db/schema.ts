@@ -1,4 +1,5 @@
 import {
+  index,
   integer,
   jsonb,
   pgTable,
@@ -392,3 +393,52 @@ export const pregameOddsSnapshots = pgTable(
 
 export type ForecastRow = typeof forecasts.$inferSelect;
 export type PregameOddsSnapshotRow = typeof pregameOddsSnapshots.$inferSelect;
+
+
+/**
+ * No-stake counterfactuals for the Roster Shadow Lab. These rows are never
+ * inserted into predictions and never affect Ledger, P/L, agent ratings or
+ * playbook upgrades. Public endpoints expose aggregates only.
+ */
+export const shadowEvaluations = pgTable(
+  "shadow_evaluations",
+  {
+    id: serial("id").primaryKey(),
+    runId: integer("run_id").notNull().references(() => runs.id, { onDelete: "cascade" }),
+    slateDate: text("slate_date").notNull(),
+    sport: text("sport").notNull(),
+    eventId: text("event_id").notNull(),
+    matchup: text("matchup").notNull(),
+    startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+    experiment: text("experiment").notNull(), // discipline | reviewer
+    variant: text("variant").notNull(), // standard | loose | trim | veto
+    agent: text("agent").notNull().default(""),
+    candidateKey: text("candidate_key").notNull(),
+    category: text("category").notNull(),
+    pick: text("pick").notNull(),
+    lineLabel: text("line_label").notNull().default(""),
+    odds: integer("odds").notNull(),
+    priceSource: text("price_source").notNull(), // book | model
+    modelProb: real("model_prob").notNull(),
+    modelProbBefore: real("model_prob_before"),
+    modelProbAfter: real("model_prob_after"),
+    marketProb: real("market_prob"),
+    pPush: real("p_push").notNull().default(0),
+    shadowUnits: real("shadow_units").notNull().default(0),
+    grade: jsonb("grade").$type<GradeSpec>().notNull().default(sql`'{}'::jsonb`),
+    applied: integer("applied").notNull().default(1),
+    actualReleased: integer("actual_released").notNull().default(0),
+    preReviewSelected: integer("pre_review_selected").notNull().default(0),
+    outcome: text("outcome").notNull().default("pending"),
+    finalScore: text("final_score"),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("shadow_evaluations_identity_idx").on(t.runId, t.experiment, t.variant, t.agent, t.candidateKey),
+    index("shadow_evaluations_pending_idx").on(t.outcome, t.startTime),
+    index("shadow_evaluations_run_idx").on(t.runId),
+  ],
+);
+
+export type ShadowEvaluationRow = typeof shadowEvaluations.$inferSelect;

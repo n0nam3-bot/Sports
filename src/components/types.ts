@@ -4,6 +4,7 @@ import type { DailyJobResult } from "@/lib/daily";
 import type { Scoreboard } from "@/lib/forecast";
 import type { MoneylineBetSummary } from "@/lib/scoreboard-bets";
 import type { AgentActivitySummary } from "@/lib/agent-activity";
+import type { ShadowAuditSummary } from "@/lib/shadow-evaluation";
 
 export type DailyJobC = DailyJobResult;
 
@@ -139,6 +140,8 @@ export interface AgentC {
   playbook?: PlaybookC;
   /** aggregate participation across the most recent shared War Room runs */
   activity?: AgentActivitySummary;
+  /** aggregate, no-stake Standard / Loose and reviewer counterfactual performance */
+  strategyAudit?: ShadowAuditSummary;
 }
 
 // ---- personal bet tracker ----

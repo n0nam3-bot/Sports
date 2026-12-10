@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The previous delivery recorded 321 `test()` declarations across 26 test files. v5.9.1 adds one regression case (322 by the established project inventory count). This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
+- A TypeScript AST inventory currently counts 316 direct `test()` call expressions across 27 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -128,3 +128,14 @@ Before shipping an update-pipeline change:
 - This fix changes only forecast metadata persistence / provenance, not forecast probabilities, selection, staking, bet release or the engine version.
 - Targeted verification for the package: `tests/team-model.test.ts` + `tests/forecast.test.ts` = 45/45. The full app typecheck and Next production build remain mandatory on Vercel; the sandbox lacks the project dependencies required to run them.
 
+
+
+## v5.10.0 Prospective Strategy Shadow Lab
+
+- Verify `shadow_evaluations` is created on an existing database and `pre_review_selected` is added idempotently. The PGlite schema-upgrade test exercises insert / read / duplicate protection; it requires project dependencies.
+- Verify Standard and Loose counterfactual cards replay the same pre-review team candidates, regenerate discipline-specific MMA candidates, and reuse the same run's health, knobs, market filter and ledger limits. Shadow candidates must never be sent through `finishRun()`.
+- Verify reviewer trims / vetoes are captured only from validated review output, with no raw reason / prompt text. Veto outcomes count only applied vetoes against initially selected candidates.
+- Verify shadow grading reuses the existing team / MMA settlement functions but updates only `shadow_evaluations`. It must not affect actual predictions, personal bets, P/L, agent ratings, playbook records or auto-upgrades.
+- Verify the public Roster response contains only aggregate-required columns / metrics. Confirm no matchup, pick, line, grade payload, run id, owner id, reviewer text or credentials are serialized.
+- Confirm model-priced observations are excluded from hypothetical yield; pending, pushes and voids are excluded from decisive hit rate / return; repeated slate candidates are counted once.
+- Use prospective, settled book-priced samples to compare Standard and Loose. Treat under-20 book-priced decisions as provisional. No shadow statistic automatically changes live release rules.

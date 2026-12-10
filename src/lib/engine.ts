@@ -4,6 +4,7 @@ import {
   forecasts,
   predictions,
   runs,
+  shadowEvaluations,
   type CouncilDecision,
   type GradeSpec,
   type MmaGrade,
@@ -41,6 +42,7 @@ import { ensureSchema } from "./schema";
 import { MAX_UNITS_BOOK, MAX_UNITS_MODEL, nearMisses, selectCard, sizeOf } from "./selection";
 import { evaluateTeamGame, forecastTeam, type GameIntel } from "./team-model";
 import { backersOf, capFor, DEFAULT_KNOBS, knobsFrom, type Knobs } from "./playbook";
+import type { NewShadowEvaluation } from "./shadow-evaluation";
 
 export const revalidate = 0;
 
@@ -325,6 +327,7 @@ export async function runPipeline(
     let candId = 1;
     const nextId = () => candId++;
     const all: Candidate[] = [];
+    const teamCandidates: Candidate[] = [];
     const skippedNotes: string[] = [];
     const intels: { g: GameInfo; intel: GameIntel }[] = [];
     const bouts = pre.filter((g) => g.combat);
@@ -336,10 +339,22 @@ export async function runPipeline(
       } else {
         const r = evaluateTeamGame(g, filter, nextId, knobs);
         all.push(...r.cands);
+        teamCandidates.push(...r.cands);
         skippedNotes.push(...r.skipped);
         intels.push({ g, intel: r.intel });
       }
     }
+
+    const cloneCandidate = (c: Candidate): Candidate => ({
+      ...c,
+      signals: [...c.signals],
+      reviewBackers: c.reviewBackers ? [...c.reviewBackers] : undefined,
+      grade: { ...c.grade },
+    });
+    // Reviewer calls mutate candidate probabilities / veto flags. Keep an isolated
+    // deterministic baseline for prospective Standard / Loose comparison.
+    const preReviewTeamCandidates = teamCandidates.map(cloneCandidate);
+    const preReviewById = new Map(all.map((c) => [c.id, cloneCandidate(c)]));
 
     if (intels.length) {
       const s = summariseIntel(intels);
@@ -413,6 +428,8 @@ export async function runPipeline(
     }));
 
     let reviewLogs: ReviewLog[] = [];
+    let reviewDecisions: SourcedReview[] = [];
+    let preReviewSelectedKeys = new Set<string>();
     const reviewJobCandidates = new Map<string, Candidate[]>();
     let reviewStageStatus: AgentActivityStatus = mode !== "llm" ? "not_called" : pool.length ? "not_called" : "no_candidates";
     if (mode === "llm" && pool.length) {
@@ -422,6 +439,7 @@ export async function runPipeline(
         await trace(runId, { layer: "analyst", agent: "STRATEGA", message: "Skipping LLM review — the slate took too long to load to stay inside the host's time limit. The deterministic card stands.", mood: "warn" });
       } else {
         const first = selectCard({ cands: pool, ...common, ledger: ledgerSeed });
+        preReviewSelectedKeys = new Set(first.card.map(ledgerKey));
         const seen = new Set<number>();
         const shortlist: Candidate[] = [];
         const add = (c: Candidate) => {
@@ -451,6 +469,7 @@ export async function runPipeline(
         const { reviews, log } = await collectReviews({ jobs, keys, enabled: llmEnabled, budgetMs: 20_000 });
         reviewLogs = log;
         const named: SourcedReview[] = reviews.map((r) => ({ ...r, source: agentRow(r.source)?.codename ?? r.source }));
+        reviewDecisions = named;
         const res = applyReviews(shortlist, named);
         for (const l of log) {
           await trace(runId, {
@@ -491,6 +510,103 @@ export async function runPipeline(
     for (const c of card) {
       const h = health.buckets.get(c.bucket) ?? NEUTRAL;
       c.signals = stampAgents(c, h, knobs);
+    }
+
+    // ---------------- Prospective shadow evaluation (no stake / no Ledger effect) ----------------
+    // Compare Standard and Loose on the same pre-review slate and ledger snapshot.
+    // Team candidates are discipline-invariant; MMA candidates are regenerated because
+    // the combat model's floors / deviations are discipline-specific.
+    const actuallyReleased = new Set(card.map(ledgerKey));
+    const shadowRows: NewShadowEvaluation[] = [];
+    const shadowCandidateRow = (
+      c: Candidate,
+      experiment: "discipline" | "reviewer",
+      variant: "standard" | "loose" | "trim" | "veto",
+      agent = "",
+      extra: { modelProbBefore?: number | null; modelProbAfter?: number | null; applied?: number } = {},
+    ): NewShadowEvaluation => ({
+      runId,
+      slateDate: run.slateDate,
+      sport: c.game.sport,
+      eventId: c.game.eventId,
+      matchup: c.game.matchup,
+      startTime: new Date(c.game.startTime),
+      experiment,
+      variant,
+      agent,
+      candidateKey: ledgerKey(c),
+      category: c.category,
+      pick: c.pick,
+      lineLabel: c.lineLabel,
+      odds: c.odds,
+      priceSource: c.priceSource,
+      modelProb: c.modelProb,
+      modelProbBefore: extra.modelProbBefore ?? null,
+      modelProbAfter: extra.modelProbAfter ?? null,
+      marketProb: c.marketProb,
+      pPush: c.pPush,
+      shadowUnits: experiment === "discipline" ? (c.finalUnits ?? 0) : 0,
+      grade: c.grade,
+      applied: extra.applied ?? 1,
+      actualReleased: actuallyReleased.has(ledgerKey(c)) ? 1 : 0,
+      preReviewSelected: preReviewSelectedKeys.has(ledgerKey(c)) ? 1 : 0,
+    });
+
+    for (const target of ["standard", "loose"] as const) {
+      const combatCandidates = pre.filter((g) => g.combat).flatMap((g) =>
+        evaluateBout(g, filter, nextId, target, knobs).cands,
+      );
+      const candidates = [
+        ...preReviewTeamCandidates.map(cloneCandidate),
+        ...combatCandidates.map(cloneCandidate),
+      ].filter((c) => !isDuplicate(c) && !takenAngles.has(slotKeyOf(c)));
+      const shadowCard = selectCard({
+        cands: candidates,
+        ...common,
+        discipline: target,
+        ledger: ledgerSeed,
+      });
+      for (const candidate of shadowCard.card) {
+        shadowRows.push(shadowCandidateRow(candidate, "discipline", target));
+      }
+    }
+
+    // Reviewer trim/veto rows are one-candidate, one-agent counterfactuals.
+    // Reasons / free-form LLM text are intentionally not persisted.
+    const reviewedById = new Map(all.map((c) => [c.id, c]));
+    for (const decision of reviewDecisions) {
+      const { review, source } = decision;
+      if (review.verdict !== "trim" && review.verdict !== "veto") continue;
+      const before = preReviewById.get(review.id);
+      const after = reviewedById.get(review.id);
+      if (!before || !after) continue;
+      const applied = review.verdict === "veto"
+        ? (after.vetoed?.startsWith(`${source}:`) ? 1 : 0)
+        : (Math.abs(review.deltaProb) > 1e-9 && Boolean(after.discount?.includes(`${source} `)) ? 1 : 0);
+      const isolatedAfter = review.verdict === "trim"
+        ? Math.max(0.03, Math.min(0.97, before.modelProb + review.deltaProb))
+        : null;
+      shadowRows.push(shadowCandidateRow(before, "reviewer", review.verdict, source, {
+        modelProbBefore: before.modelProb,
+        modelProbAfter: isolatedAfter,
+        applied,
+      }));
+    }
+
+    if (shadowRows.length) {
+      try {
+        await db.insert(shadowEvaluations).values(shadowRows).onConflictDoNothing();
+        await trace(runId, {
+          layer: "system", agent: "KERNEL",
+          message: `Shadow Lab captured ${shadowRows.filter((r) => r.experiment === "discipline").length} counterfactual Standard / Loose selections and ${shadowRows.filter((r) => r.experiment === "reviewer").length} reviewer trim / veto observations. No shadow row is an actual wager or affects the Ledger, P/L, ratings or playbooks.`,
+          mood: "info",
+        });
+      } catch {
+        // Counterfactual telemetry is best-effort and must never block the real card.
+        try {
+          await trace(runId, { layer: "system", agent: "KERNEL", message: "Shadow Lab capture was unavailable for this run; actual selection and release were unaffected.", mood: "warn" });
+        } catch { /* keep real card flow independent of telemetry */ }
+      }
     }
 
     const reviewLogByAgent = new Map(reviewLogs.map((entry) => [entry.agentId, entry]));
@@ -1036,12 +1152,97 @@ export async function gradePending(): Promise<{
 }
 
 /**
- * Grade the forecasts of games that are now over — the Scoreboard's raw material. Same finals as the bets,
- * but a forecast only asks one thing: did the side we favoured win? Price and stake never enter into it.
- * A tie / draw / no-contest, or a game that never reports a result, is voided and the scoreboard ignores it.
+ * Grade no-stake shadow observations using the same team / MMA settlement functions as real bets.
+ * These writes are isolated to shadow_evaluations; they never update predictions, user_bets, agent ratings or playbooks.
  */
+export async function gradeShadowEvaluations(): Promise<{ graded: number; wins: number; losses: number; pushes: number; voided: number }> {
+  const result = { graded: 0, wins: 0, losses: 0, pushes: 0, voided: 0 };
+  try {
+    const pending = await db
+      .select()
+      .from(shadowEvaluations)
+      .where(and(eq(shadowEvaluations.outcome, "pending"), lt(shadowEvaluations.startTime, new Date(Date.now() - 45 * 60_000))))
+      .orderBy(asc(shadowEvaluations.id))
+      .limit(500);
+    if (!pending.length) return result;
+
+    const finalsCache = new Map<string, FinalScore[]>();
+    const record = async (id: number, outcome: Outcome, finalScore: string): Promise<void> => {
+      await db.update(shadowEvaluations)
+        .set({ outcome, finalScore, gradedAt: new Date() })
+        .where(and(eq(shadowEvaluations.id, id), eq(shadowEvaluations.outcome, "pending")));
+      if (outcome === "void") result.voided++;
+      else if (outcome === "push") result.pushes++;
+      else {
+        result.graded++;
+        if (outcome === "win") result.wins++;
+        else result.losses++;
+      }
+    };
+    const ageDays = (row: (typeof pending)[number]) => (Date.now() - row.startTime.getTime()) / 86_400_000;
+
+    for (const row of pending) {
+      try {
+        const key = `${row.slateDate}|${row.sport}`;
+        if (!finalsCache.has(key)) finalsCache.set(key, await getFinals(row.slateDate, row.sport));
+        const final = finalsCache.get(key)!.find((item) => item.eventId === row.eventId);
+        const grade = row.grade as GradeSpec;
+        if (!final || final.status !== "post") {
+          if (ageDays(row) > STALE_DAYS) await record(row.id, "void", `No result after ${STALE_DAYS} days — shadow void`);
+          continue;
+        }
+
+        if (row.category.startsWith("fight_")) {
+          const mma = legacyMma(row.category, grade);
+          if (!mma) continue;
+          let stats: FightStatsLike | null = null;
+          if (mma.kind === "sigstr" || mma.kind === "td") {
+            const ref = grade.fightRef;
+            const league = (ref?.league ?? final.league ?? "ufc") as "ufc" | "pfl";
+            const cardId = ref?.cardId ?? final.cardId;
+            const awayId = ref?.awayId ?? final.awayId ?? null;
+            const homeId = ref?.homeId ?? final.homeId ?? null;
+            if (cardId && awayId && homeId) {
+              const [away, home] = await Promise.all([
+                fetchFightStatLine(league, cardId, row.eventId, awayId),
+                fetchFightStatLine(league, cardId, row.eventId, homeId),
+              ]);
+              stats = { away, home };
+            }
+          }
+          const outcome = settleMma(mma, final, stats);
+          if (outcome == null) {
+            if (ageDays(row) > STATS_GRACE_DAYS) await record(row.id, "void", "Fight stats were never published — shadow void");
+            continue;
+          }
+          await record(row.id, outcome, describeFight(final, stats));
+          continue;
+        }
+
+        let playerValue: number | null | undefined;
+        if (row.category === "player_prop" && grade.player && grade.stat) {
+          playerValue = await lookupPlayerStat(row.sport, row.eventId, grade.player, grade.stat);
+        }
+        const settled = settleTeam(row.category, grade, final, playerValue);
+        if (!settled) {
+          if (ageDays(row) > STALE_DAYS) await record(row.id, "void", "Result data never became available — shadow void");
+          continue;
+        }
+        await record(row.id, settled.outcome, settled.finalScore);
+      } catch {
+        // Provider / feed gaps keep the row pending for the next grade cycle.
+      }
+    }
+  } catch {
+    // Shadow grading is best-effort; it must never block actual bets or forecasts.
+  }
+  return result;
+}
+
 export async function gradeForecasts(): Promise<{ graded: number; wins: number; losses: number; voided: number }> {
   await ensureSchema();
+  // Grade counterfactuals even when there are no pending forecast rows.
+  await gradeShadowEvaluations();
   const pending = await db
     .select()
     .from(forecasts)

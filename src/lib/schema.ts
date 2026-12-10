@@ -236,6 +236,58 @@ async function runBootstrap(): Promise<void> {
       CREATE UNIQUE INDEX IF NOT EXISTS "pregame_odds_snapshots_game_idx"
         ON "pregame_odds_snapshots" ("slate_date", "sport", "event_id");
     `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "shadow_evaluations" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "run_id" integer NOT NULL,
+        "slate_date" text NOT NULL,
+        "sport" text NOT NULL,
+        "event_id" text NOT NULL,
+        "matchup" text NOT NULL,
+        "start_time" timestamp with time zone NOT NULL,
+        "experiment" text NOT NULL,
+        "variant" text NOT NULL,
+        "agent" text DEFAULT '' NOT NULL,
+        "candidate_key" text NOT NULL,
+        "category" text NOT NULL,
+        "pick" text NOT NULL,
+        "line_label" text DEFAULT '' NOT NULL,
+        "odds" integer NOT NULL,
+        "price_source" text NOT NULL,
+        "model_prob" real NOT NULL,
+        "model_prob_before" real,
+        "model_prob_after" real,
+        "market_prob" real,
+        "p_push" real DEFAULT 0 NOT NULL,
+        "shadow_units" real DEFAULT 0 NOT NULL,
+        "grade" jsonb DEFAULT '{}'::jsonb NOT NULL,
+        "applied" integer DEFAULT 1 NOT NULL,
+        "actual_released" integer DEFAULT 0 NOT NULL,
+        "pre_review_selected" integer DEFAULT 0 NOT NULL,
+        "outcome" text DEFAULT 'pending' NOT NULL,
+        "final_score" text,
+        "graded_at" timestamp with time zone,
+        "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+        CONSTRAINT "shadow_evaluations_run_id_runs_id_fk"
+          FOREIGN KEY ("run_id") REFERENCES "public"."runs"("id")
+          ON DELETE cascade ON UPDATE no action
+      )
+    `);
+    await db.execute(sql`
+      ALTER TABLE "shadow_evaluations" ADD COLUMN IF NOT EXISTS "pre_review_selected" integer NOT NULL DEFAULT 0;
+    `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "shadow_evaluations_identity_idx"
+        ON "shadow_evaluations" ("run_id", "experiment", "variant", "agent", "candidate_key");
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS "shadow_evaluations_pending_idx"
+        ON "shadow_evaluations" ("outcome", "start_time");
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS "shadow_evaluations_run_idx"
+        ON "shadow_evaluations" ("run_id");
+    `);
     // ---- v5.5.0: playbooks — every agent's record belongs to the playbook it was earned under ----
     for (const col of [
       `"voids" integer NOT NULL DEFAULT 0`,

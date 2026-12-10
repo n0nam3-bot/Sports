@@ -10,6 +10,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`architecture/INVARIANTS.md`](architecture/INVARIANTS.md) — non-negotiable product, engine, ledger, security, schema and delivery rules.
 - [`architecture/SOURCE_INVENTORY.md`](architecture/SOURCE_INVENTORY.md) — route / component / library / test navigation.
 - [`architecture/AGENT_ACTIVITY.md`](architecture/AGENT_ACTIVITY.md) — agent role / run status telemetry, privacy boundaries and the distinction between participation and graded pick credit.
+- [`architecture/SHADOW_EVALUATION.md`](architecture/SHADOW_EVALUATION.md) — Standard / Loose counterfactuals, reviewer TRIM / VETO outcome analysis, price-provenance rules and shadow-data privacy.
 
 ## Operations
 - [`operations/OWNER_GUIDE.md`](operations/OWNER_GUIDE.md) — phone-only one-time setup and routine ZIP upload steps.
@@ -24,6 +25,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md`](decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md) — preserve full pregame markets, use a single-open Ledger date accordion, and show forecast confidence / hit rate by sport.
 - [`decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md`](decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md) — capture sportsbook and combat markets from both interactive and daily ingestion, and distinguish forecast calibration from actual settled Ledger BET performance.
 - [`decisions/006-strategy-pipeline-integrity-and-agent-activity.md`](decisions/006-strategy-pipeline-integrity-and-agent-activity.md) — v5.9.0 safeguards for injury coverage, posted prices, independent confirmation, reviewer attribution and activity telemetry.
+- [`decisions/007-prospective-shadow-evaluation.md`](decisions/007-prospective-shadow-evaluation.md) — v5.10.0 no-stake Standard / Loose and reviewer counterfactual evaluation boundaries.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

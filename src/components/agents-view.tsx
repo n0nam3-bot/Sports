@@ -7,6 +7,7 @@ import {
   Sigma, Eye,
 } from "lucide-react";
 import type { AgentC, PlaybookC, PlaybookHistoryC, PlaybookRecordC, StandingC } from "./types";
+import type { ShadowBucketSummary, ShadowAuditSummary } from "@/lib/shadow-evaluation";
 import { Chip, LadderBar, Panel, cx } from "./ui";
 import { vaultFetch } from "./keys";
 
@@ -92,6 +93,106 @@ function RecordLine({ r, className }: { r: PlaybookRecordC; className?: string }
   );
 }
 
+function ShadowMetric({ label, value, tone = "text-[#e8f1fb]" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="border border-white/8 bg-white/[0.025] p-2.5">
+      <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#5f7089]">{label}</div>
+      <div className={cx("mt-1 font-display text-[18px] font-bold", tone)}>{value}</div>
+    </div>
+  );
+}
+
+function ShadowDisciplineCard({ label, data }: { label: string; data: ShadowBucketSummary }) {
+  const decided = data.wins + data.losses;
+  const winRate = decided ? `${(data.wins / decided * 100).toFixed(1)}%` : "—";
+  const brier = (v: number | null) => v == null ? "—" : v.toFixed(3);
+  return (
+    <div className="border border-white/10 bg-[#08111e]/80 p-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="font-display text-[15px] font-bold uppercase tracking-[0.16em] text-[#e8f1fb]">{label}</div>
+        <Chip tone="violet">NO STAKES PLACED</Chip>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <ShadowMetric label="W – L" value={`${data.wins} – ${data.losses}`} tone="text-[#39d5ff]" />
+        <ShadowMetric label="Hit rate" value={winRate} tone="text-[#37ff8b]" />
+        <ShadowMetric label="Graded / pending" value={`${data.graded} / ${data.pending}`} />
+        <ShadowMetric label="Additional vs live" value={String(data.additional)} tone="text-[#ffb020]" />
+        <ShadowMetric label="Overlaps live card" value={String(data.actualOverlap)} />
+        <ShadowMetric label="Model / book price" value={`${data.modelPriced} / ${data.bookPriced}`} />
+      </div>
+      <div className="mt-3 grid gap-2 border-t border-white/8 pt-3 sm:grid-cols-2">
+        <div>
+          <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5f7089]">Book-priced only · hypothetical return</div>
+          <div className="mt-1 font-mono text-[12px] font-bold text-[#e8f1fb]">
+            {data.bookNetUnits >= 0 ? "+" : ""}{data.bookNetUnits.toFixed(2)}u
+            <span className="ml-2 text-[#8fa3bd]">{data.bookYieldPct == null ? "yield —" : `${data.bookYieldPct.toFixed(1)}% yield`}</span>
+          </div>
+          <div className="mt-0.5 text-[9px] text-[#5f7089]">{data.bookDecided} decided book-priced observations · model prices excluded</div>
+        </div>
+        <div>
+          <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5f7089]">Brier score · lower is better</div>
+          <div className="mt-1 font-mono text-[12px] font-bold text-[#e8f1fb]">
+            Model {brier(data.modelBrier)} <span className="mx-1 text-[#5f7089]">/</span> Market {brier(data.marketBrier)}
+          </div>
+          <div className="mt-0.5 text-[9px] text-[#5f7089]">{data.brierN} decisive outcomes used for model score</div>
+        </div>
+      </div>
+      <div className="mt-2 text-[10px] leading-relaxed text-[#8fa3bd]">
+        {data.bookDecided < 20
+          ? `Provisional: ${data.bookDecided}/20 decided book-priced observations. Do not infer a reliable edge yet.`
+          : "Descriptive shadow sample only; compare over time and do not treat it as proof of profitability."}
+      </div>
+    </div>
+  );
+}
+
+function ShadowLab({ audit }: { audit: ShadowAuditSummary }) {
+  return (
+    <Panel className="space-y-3 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <LineChart className="h-5 w-5 text-[#9d7bff]" />
+        <h3 className="font-display text-[16px] font-bold uppercase tracking-[0.18em] text-[#e8f1fb]">Strategy Shadow Lab</h3>
+        <Chip tone="violet">counterfactual · no actual wagers</Chip>
+        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-[#5f7089]">
+          {audit.generatedAt ? `latest ${dayOf(audit.generatedAt)}` : "awaiting first shadow run"}
+        </span>
+      </div>
+      <p className="text-[11px] leading-relaxed text-[#8fa3bd]">
+        Standard and Loose are replayed against the same pre-review slate and existing Ledger limits. Shadow rows never enter actual picks, stakes, P/L, agent ratings or playbook upgrades.
+      </p>
+      <div className="grid gap-3 xl:grid-cols-2">
+        <ShadowDisciplineCard label="Standard" data={audit.standard} />
+        <ShadowDisciplineCard label="Loose" data={audit.loose} />
+      </div>
+      <div className="border-t border-white/8 pt-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#9d7bff]">Reviewer counterfactuals</div>
+          <span className="text-[9px] text-[#5f7089]">TRIM = isolated probability adjustment · VETO = candidate result if it had not been released</span>
+        </div>
+        {audit.reviewers.length ? (
+          <div className="space-y-2">
+            {audit.reviewers.slice(0, 8).map((r) => (
+              <div key={r.agent} className="grid gap-2 border border-white/8 bg-white/[0.02] p-2.5 sm:grid-cols-[1.1fr_1fr_1.2fr] sm:items-center">
+                <div className="font-mono text-[11px] font-bold text-[#e8f1fb]">{r.agent}</div>
+                <div className="text-[10px] text-[#8fa3bd]">
+                  TRIM {r.appliedTrims}/{r.trims} applied · {r.trimGraded} graded
+                  {r.trimBrierBefore != null && r.trimBrierAfter != null ? ` · Brier ${r.trimBrierBefore.toFixed(3)} → ${r.trimBrierAfter.toFixed(3)}` : ""}
+                </div>
+                <div className="text-[10px] text-[#8fa3bd]">
+                  VETO {r.appliedVetoes}/{r.vetoes} applied · {r.vetoInitiallySelected} were initial-card candidates · those would win {r.vetoWouldWin}, lose {r.vetoWouldLose}, pending {r.vetoPending}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="border border-dashed border-white/10 p-3 text-[10px] text-[#5f7089]">No reviewer TRIM / VETO observations recorded yet. KEEP decisions remain in the separate agent activity history.</div>
+        )}
+      </div>
+      <div className="border-t border-white/8 pt-2 text-[9px] leading-relaxed text-[#5f7089]">{audit.note} Outcomes are provisional until games settle; repeated slate candidates are counted once using the newest run. Reviewer trim Brier is a one-review-at-a-time simulation, not causal proof.</div>
+    </Panel>
+  );
+}
+
 export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC[]; reload: () => void; isAdmin?: boolean }) {
   const layers = ["scout", "analyst", "council"] as const;
   // The COMMISSIONER is credited on every released pick, so its record IS the card's record.
@@ -125,6 +226,10 @@ export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC
           every playbook change restarts the record · a slacking agent steps up a human-written ladder, one stricter rung at a time
         </span>
       </div>
+
+      {agents.find((a) => a.strategyAudit)?.strategyAudit && (
+        <ShadowLab audit={agents.find((a) => a.strategyAudit)!.strategyAudit!} />
+      )}
 
       {layers.map((layer) => {
         const meta = LAYER_META[layer];

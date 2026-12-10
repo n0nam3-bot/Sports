@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/db";
-import { agents, runs } from "@/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { agents, runs, shadowEvaluations } from "@/db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   autoUpgradesEnabled,
   handTuneAgent,
@@ -15,6 +15,7 @@ import { HOUSE, isAdminRequest } from "@/lib/owner";
 import { aggregateAgentActivity, type AgentActivityRun } from "@/lib/agent-activity";
 import { DEF_BY_ID } from "@/lib/roster";
 import { cleanParams } from "@/lib/playbook";
+import { aggregateShadowAudit, type ShadowAuditRecord } from "@/lib/shadow-evaluation";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   // Only agent-level aggregate counts leave the server. No run ids, owners,
   // games, picks, prices, reviewer prompts, or visitor credentials are exposed.
   const activityRows = await db
-    .select({ createdAt: runs.createdAt, council: runs.council })
+    .select({ id: runs.id, createdAt: runs.createdAt, council: runs.council })
     .from(runs)
     .orderBy(desc(runs.id))
     .limit(50);
@@ -35,6 +36,39 @@ export async function GET(req: NextRequest) {
     createdAt: row.createdAt,
     activities: row.council?.agentActivity ?? [],
   }));
+  const recentRunIds = activityRows.map((row) => row.id);
+  const shadowRows = recentRunIds.length
+    ? await db.select({
+        id: shadowEvaluations.id,
+        runId: shadowEvaluations.runId,
+        slateDate: shadowEvaluations.slateDate,
+        sport: shadowEvaluations.sport,
+        eventId: shadowEvaluations.eventId,
+        experiment: shadowEvaluations.experiment,
+        variant: shadowEvaluations.variant,
+        agent: shadowEvaluations.agent,
+        candidateKey: shadowEvaluations.candidateKey,
+        odds: shadowEvaluations.odds,
+        priceSource: shadowEvaluations.priceSource,
+        modelProb: shadowEvaluations.modelProb,
+        modelProbBefore: shadowEvaluations.modelProbBefore,
+        modelProbAfter: shadowEvaluations.modelProbAfter,
+        marketProb: shadowEvaluations.marketProb,
+        shadowUnits: shadowEvaluations.shadowUnits,
+        applied: shadowEvaluations.applied,
+        actualReleased: shadowEvaluations.actualReleased,
+        preReviewSelected: shadowEvaluations.preReviewSelected,
+        outcome: shadowEvaluations.outcome,
+        createdAt: shadowEvaluations.createdAt,
+      })
+      .from(shadowEvaluations)
+      .where(inArray(shadowEvaluations.runId, recentRunIds))
+      .orderBy(desc(shadowEvaluations.createdAt))
+      .limit(10000)
+    : [];
+  // The public route never loads or serializes matchups, picks, lines, grades,
+  // run ids, owner ids, prompts, reviewer text or visitor credentials.
+  const strategyAudit = aggregateShadowAudit(shadowRows as ShadowAuditRecord[]);
   // Model assignment is computed live so visitor-supplied keys are reflected
   // immediately, without persisting anyone's credentials.
   const withLive = list.map((a) => {
@@ -54,6 +88,7 @@ export async function GET(req: NextRequest) {
       // its place on the ladder, and every playbook it ran before.
       playbook: playbooks[a.id],
       activity: aggregateAgentActivity(activityRuns, a.codename, 50),
+      strategyAudit,
     };
   });
   return Response.json({ agents: withLive, isAdmin: isAdminRequest(req), autoUpgrades: autoUpgradesEnabled() });

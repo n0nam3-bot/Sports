@@ -4,7 +4,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## App routes and pages
 
-- `src/app/api/agents/route.ts` — GET roster / playbooks plus last-50-run aggregate activity; PATCH reviewer prompt; POST reset / restore (admin-gated).
+- `src/app/api/agents/route.ts` — GET roster / playbooks, last-50-run aggregate activity and privacy-safe Shadow Lab summary; PATCH reviewer prompt; POST reset / restore (admin-gated).
 - `src/app/api/bets/route.ts` — Personal tracker GET / POST / PATCH / DELETE and CSV export.
 - `src/app/api/cron/daily/route.ts` — Protected daily forecasts and grading; fail-closed.
 - `src/app/api/diag/route.ts` — Runtime diagnostics across DB, ESPN, MMA and LLM providers.
@@ -26,7 +26,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Components
 
-- `src/components/agents-view.tsx` — Agent roster, playbook history and participation telemetry UI, shown separately from W–L pick credit.
+- `src/components/agents-view.tsx` — Agent roster, playbook history, participation telemetry and aggregate Standard / Loose + reviewer Shadow Lab UI, shown separately from W–L pick credit.
 - `src/components/app-shell.tsx` — Top-level state, tabs, launch / poll / grade flow and view coordination.
 - `src/components/bet-control.tsx` — Personal bet controls.
 - `src/components/forecast-panel.tsx` — `useForecastRows()` loader and compact saved forecast analysis rendered within the matching Tonight's Board card; not a standalone panel.
@@ -44,12 +44,13 @@ Generated from the delivered source tree matching the recorded public `main` bas
 ## Database
 
 - `src/db/index.ts` — Lazy PostgreSQL pool / database proxy.
-- `src/db/schema.ts` — Drizzle tables / JSON types, including `pregame_odds_snapshots`.
+- `src/db/schema.ts` — Drizzle tables / JSON types, including `pregame_odds_snapshots` and no-stake `shadow_evaluations`.
 
 ## Domain and infrastructure modules
 
 - `src/lib/agents.ts` — Database-backed reviewer playbook lifecycle, seeding, reset / restore, credit and automatic ladders.
 - `src/lib/agent-activity.ts` — Pure aggregation of privacy-safe per-run agent activity across the most recent run window.
+- `src/lib/shadow-evaluation.ts` — Pure aggregation of Standard / Loose selection counterfactuals and reviewer TRIM / VETO outcomes; excludes model-priced returns and de-duplicates repeated slate candidates.
 - `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
 - `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
 - `src/lib/combat.ts` — Shared fighter-strength helper.
@@ -83,7 +84,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The previous delivery recorded 321 `test()` declarations across 26 test files; v5.9.1 adds one quote-provenance regression case. Tests must be kept aligned with behaviour and source paths.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 316 direct `test()` call expressions across 27 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
@@ -97,7 +98,8 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/pregame-snapshot.test.ts` — odds/combat field retention, partial-feed merge and legacy snapshot compatibility.
 - `tests/scoreboard-bets.test.ts` — positive-stake market filtering, Ledger deduplication, settled W-L and BET calibration.
 - `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), and single-open date toggle.
-- `tests/schema-upgrade.test.ts` — verifies full pregame snapshot table bootstrap and JSONB persistence.
+- `tests/schema-upgrade.test.ts` — verifies full pregame snapshot and shadow-evaluation table bootstrap, additive column upgrade, idempotent identity indexes and JSONB persistence.
+- `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only) and initially-selected veto eligibility.
 - `tests/grading.test.ts`
 - `tests/helpers.ts`
 - `tests/ledger-export.integration.test.ts`

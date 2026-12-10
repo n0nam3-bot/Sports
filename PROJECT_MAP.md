@@ -78,7 +78,7 @@ src/
   components/       client UI, application shell, views and shared types
   db/               Drizzle schema and lazy DB connection proxy
   lib/              pricing, selection, models, pipeline, agents, forecasts,
-                    ledger, grading, agent activity, schema bootstrap, provider routing, release
+                    ledger, grading, agent activity / shadow evaluation, schema bootstrap, provider routing, release
 ```
 
 ## Repository hygiene
@@ -88,7 +88,7 @@ The 23 historical one-shot `patch_*.py` / `fix_*.py` / `rewrite_scope.js` root f
 ## Data-flow ownership
 
 - `src/app/api/*` owns HTTP method validation, request parsing, authorization gates and response shaping.
-- `src/lib/engine.ts` orchestrates slate → candidate generation → bounded review → selection → persistence / forecast storage; it records aggregate agent participation in the existing `runs.council` JSONB. Injury sampling is in `espn.ts`; sportsbook market validity and unknown-injury model adjustments are in `team-model.ts` / `selection.ts`.
+- `src/lib/engine.ts` orchestrates slate → candidate generation → bounded review → selection → persistence / forecast storage; it records aggregate agent participation in the existing `runs.council` JSONB and no-stake Standard / Loose + reviewer counterfactuals in `shadow_evaluations`. `src/lib/shadow-evaluation.ts` contains pure aggregation; shadow grading reuses production settlement functions but updates no actual wager / agent records. Injury sampling is in `espn.ts`; sportsbook market validity and unknown-injury model adjustments are in `team-model.ts` / `selection.ts`.
 - `src/lib/team-model.ts`, `mma-model.ts`, `mma-picks.ts`, `edge.ts`, `selection.ts` own the core pricing and selection logic.
 - `src/lib/agents.ts`, `playbook.ts`, `roster.ts`, `health.ts` own reviewer playbooks, records, gating and ladder behaviour. `src/lib/agent-activity.ts` aggregates safe per-run participation; `/api/agents` exposes last-50-run aggregates to `agents-view.tsx` without exposing picks, matchups or workspace identifiers.
 - `src/lib/grading.ts`, `daily.ts`, `forecast.ts`, `ledger-export.ts`, `bets.ts` own grading, forecasts, daily jobs and user tracking.

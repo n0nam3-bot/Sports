@@ -51,6 +51,10 @@ test("ensureSchema upgrades a v4 database in place, keeping every legacy row", a
   assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='user_bets'`)).length, 1);
   assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='forecasts'`)).length, 1, "the forecasts table is created");
   assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='pregame_odds_snapshots'`)).length, 1, "full pregame market snapshots table is created");
+  assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='shadow_evaluations'`)).length, 1, "counterfactual shadow table is created");
+  const shadowColumns = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='shadow_evaluations'`)).map((r) => r.column_name);
+  for (const column of ["run_id", "experiment", "variant", "agent", "candidate_key", "category", "pick", "odds", "price_source", "model_prob", "model_prob_before", "model_prob_after", "market_prob", "shadow_units", "grade", "applied", "actual_released", "outcome", "final_score", "graded_at", "created_at"]) assert.ok(shadowColumns.includes(column), `shadow_evaluations.${column}`);
+  for (const index of ["shadow_evaluations_identity_idx", "shadow_evaluations_pending_idx", "shadow_evaluations_run_idx"]) assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='${index}'`)).length, 1, index);
   const oddsColumns = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='pregame_odds_snapshots'`)).map((r) => r.column_name);
   for (const column of ["slate_date", "sport", "event_id", "odds", "captured_at"]) assert.ok(oddsColumns.includes(column), `pregame_odds_snapshots.${column}`);
 
@@ -179,4 +183,46 @@ test("forecasts: created on upgrade, one row per game, readable through the app'
   assert.equal(back.engineVersion, 5);
   assert.equal(back.note, "");
   await assert.rejects(() => db.insert(forecasts).values(row), "one forecast per game");
+});
+
+
+test("shadow evaluations are readable as no-stake counterfactuals and cannot duplicate within one run", async () => {
+  const { db } = await import("../src/db");
+  const { shadowEvaluations } = await import("../src/db/schema");
+  const row = {
+    runId: 1,
+    slateDate: "2026-10-10",
+    sport: "ncaaf",
+    eventId: "SHADOW-1",
+    matchup: "AAA @ BBB",
+    startTime: new Date("2026-10-10T18:00:00Z"),
+    experiment: "discipline",
+    variant: "standard",
+    agent: "",
+    candidateKey: "shadow-identity-1",
+    category: "moneyline",
+    pick: "BBB",
+    lineLabel: "moneyline",
+    odds: -110,
+    priceSource: "book",
+    modelProb: 0.61,
+    modelProbBefore: null,
+    modelProbAfter: null,
+    marketProb: 0.56,
+    pPush: 0,
+    shadowUnits: 0.75,
+    grade: { side: "home", line: null },
+    applied: 1,
+    actualReleased: 0,
+  };
+  const shadowCols = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='shadow_evaluations'`)).map((c) => c.column_name);
+  assert.ok(shadowCols.includes("pre_review_selected"), "reviewer counterfactuals retain whether a vetoed candidate was initially selected");
+  await db.insert(shadowEvaluations).values(row).onConflictDoNothing();
+  await db.insert(shadowEvaluations).values(row).onConflictDoNothing();
+  const saved = await db.select().from(shadowEvaluations);
+  assert.equal(saved.length, 1, "idempotent identity index prevents a duplicate shadow observation");
+  assert.equal(saved[0].shadowUnits, 0.75);
+  assert.equal(saved[0].outcome, "pending");
+  assert.equal(saved[0].actualReleased, 0);
+  assert.equal(saved[0].preReviewSelected, 0);
 });

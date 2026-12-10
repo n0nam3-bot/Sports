@@ -45,6 +45,8 @@ The activity payload must not contain workspace / owner identifiers, game or mat
 - MMA_EXPERT is hybrid: the deterministic joint combat model can run without LLM; LLM activity is a separate addition.
 - QUANT counts team-sports market-anchored work, not MMA candidates handled by the joint combat model. MEDIC, CHRONO, SHARP, PROPS, HISTORIAN, RISK and COMMISSIONER report their own distinct responsibilities.
 
-## Limitations and next phase
+## Shadow Lab follow-through (v5.10.0)
 
-Activity telemetry proves participation and visibility, not predictive skill. A reviewer can make many keeps, trims or vetoes without being proven right. The next evidence phase is immutable pregame shadow capture and settlement of otherwise eligible candidates (especially vetoed/trimmed candidates), plus counterfactual discipline comparisons. Those outcomes must be assessed by CLV, expected value, calibration, ROI and sample size; they must not automatically change live thresholds.
+The Roster now includes aggregate Standard / Loose counterfactual selection results and reviewer TRIM / VETO outcome diagnostics. The table and metrics are documented in [`SHADOW_EVALUATION.md`](SHADOW_EVALUATION.md). Reviewer activity still does not equal skill: veto outcomes count only for applied vetoes against candidates selected before review; TRIM Brier includes only confirmed applied non-zero trims and is isolated one-review probability math, not causal card attribution.
+
+The first production release starts collecting observations prospectively, so the initial view will be sparse. Model-priced rows are excluded from return metrics; no actual wager, Ledger P/L, agent rating or playbook state is affected. The system does not automatically tune thresholds or prompts from shadow metrics. Activity telemetry and shadow results must be interpreted separately and against sample size / verified prices.

@@ -20,7 +20,8 @@ Browser / War Room
       → candidate generation
       → bounded reviewer checks (optional LLM; only explicit KEEP earns reviewer backing)
       → selection, staking, correlation and lean gates
-      → run / pick / forecast persistence + aggregate per-agent activity in runs.council JSONB
+      → actual run / picks / forecasts + aggregate agent activity in runs.council JSONB
+      → no-stake Standard / Loose and reviewer TRIM / VETO observations in shadow_evaluations
   → API response → app-shell and focused UI components
 
 Daily Vercel Cron
@@ -34,7 +35,7 @@ Daily Vercel Cron
 - `src/lib/engine.ts` coordinates pipeline operations.
 - Team and MMA pricing are separate modules, with shared edge / selection primitives.
 - `agents.ts`, `playbook.ts`, `roster.ts` and `health.ts` manage review playbooks and evidence gates. `agent-activity.ts` separately aggregates participation; `/api/agents` exposes counts/statuses to the Roster without turning activity into a performance record.
-- `forecast.ts`, `daily.ts`, `grading.ts` and `ledger-export.ts` handle forecast lifecycle, settlement and reporting.
+- `forecast.ts`, `daily.ts`, `grading.ts` and `ledger-export.ts` handle forecast lifecycle, settlement and reporting. `shadow-evaluation.ts` aggregates no-stake counterfactuals; `gradeShadowEvaluations()` reuses settlement helpers but writes only to its own table.
 - Components consume API payload types from `src/components/types.ts`; do not import server-only modules into client components.
 
 ## Persistence
