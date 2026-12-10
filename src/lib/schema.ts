@@ -219,6 +219,23 @@ async function runBootstrap(): Promise<void> {
     await db.execute(sql`
       CREATE INDEX IF NOT EXISTS "forecasts_pending_idx" ON "forecasts" ("outcome", "start_time");
     `);
+    // ---- v5.8.0: retain every available pregame sportsbook market for Tonight's Board ----
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "pregame_odds_snapshots" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "slate_date" text NOT NULL,
+        "sport" text NOT NULL,
+        "event_id" text NOT NULL,
+        "matchup" text NOT NULL,
+        "start_time" timestamp with time zone NOT NULL,
+        "odds" jsonb NOT NULL,
+        "captured_at" timestamp with time zone DEFAULT now() NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "pregame_odds_snapshots_game_idx"
+        ON "pregame_odds_snapshots" ("slate_date", "sport", "event_id");
+    `);
     // ---- v5.5.0: playbooks — every agent's record belongs to the playbook it was earned under ----
     for (const col of [
       `"voids" integer NOT NULL DEFAULT 0`,

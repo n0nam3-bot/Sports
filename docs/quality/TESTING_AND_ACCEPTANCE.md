@@ -49,7 +49,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The current source tree contains 297 `test()` declarations across 21 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
+- The current source tree contains 303 `test()` declarations across 22 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -67,3 +67,13 @@ Before shipping an update-pipeline change:
 - In Log, repeat-only runs with `carried` predictions show an explicit “Earlier Ledger picks · reference only” explanation and mark the individual carried rows. Carried references do not become new picks and are not counted again. Passes / failures with no carried rows remain separately identified.
 - Tonight's Board uses a complete two-sided current quote before kickoff, otherwise a complete saved pregame pair. Live / final cards use only the saved pair; never stitch partial quotes or substitute a live quote. Missing / incomplete snapshots remain unavailable rather than fabricated.
 - Focused source tests: `tests/ledger.test.ts` date-grouping contract (7/7); `tests/forecast.test.ts` pregame snapshot / odds-selection contract (16/16). Full `npm test`, app/test typecheck, Next build and ESLint must be run after dependencies are available; do not infer them from syntax transpilation.
+
+
+## v5.8.0 Full Pregame Markets + ML Scoreboard acceptance
+
+- Load `/api/slate` while representative games are pregame and verify rows are written to `pregame_odds_snapshots` with provider, ML, spread / spread prices, game total / over-under prices, team totals and `teamTotalsDerived`. A later partial quote must not overwrite a fuller saved quote.
+- After the same games go live and final, Tonight's Board must continue to show those original saved pregame lines; it must never show a live quote under a pregame label. Existing games without a full snapshot may show the stored forecast moneyline only, and must not invent spread / totals.
+- The Prediction Ledger must have at most one expanded date. Opening a second date closes the first; tapping the open date closes it. Same-date runs remain separate.
+- Scoreboard top-level and per-sport cards show average stated ML probability, ML hit rate, sample count and actual-minus-call pp gap; Brier and market comparison remain visible. Small samples are explicitly described as descriptive, not proof. Latest results identify each selected team/fighter and its ML probability.
+- Automated checks added: `tests/pregame-odds.test.ts`, extended `tests/ledger.test.ts`, `tests/forecast.test.ts`, and `tests/schema-upgrade.test.ts`. In this preparation environment, 29 dependency-free forecast / odds / Ledger tests and TypeScript transpile syntax ran successfully. PGlite schema upgrade, full app suite, app/test typechecks, Next build and ESLint were not run because `node_modules` is absent.
+- Owner phone acceptance is required after deployment; database snapshot creation is lazy on first `/api/slate` request through `ensureSchema()`.

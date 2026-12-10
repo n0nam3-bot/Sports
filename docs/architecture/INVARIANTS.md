@@ -46,3 +46,10 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 28. Tonight's Board must retain the saved pregame moneylines after kickoff and at final. Use only a complete two-sided quote from one source; never stitch partial prices or substitute an in-game quote and label it pregame. When no complete saved snapshot exists, show an honest unavailable state. Fade only supporting pregame context.
 29. Prediction Ledger date grouping is presentation-only. Group on `slateDate`, but preserve each original run ID, ownership, sport, predictions, dedupe identity, grading state and transcript; never merge run records or recompute ledger stats from the visual groups.
 30. The Log is a separate set of run records. A repeat-only Log run may display earlier Ledger predictions flagged `carried`; mark them as references, not new picks, and exclude them from Ledger record / P&L counting.
+
+
+## Pregame odds and forecast reporting (v5.8.0)
+31. Capture the complete pregame odds object (provider, spread and spread juice, ML, game total / juice, team totals and derived flag) while the game is pregame. Store it by `slateDate|sport|eventId` in `pregame_odds_snapshots`; don't overwrite a richer saved quote with a partial feed response.
+32. After kickoff or final, display only that saved pregame snapshot. Never substitute live odds under a pregame label. Legacy forecast rows may supply moneyline only; do not invent or retroactively backfill historical spread / total / team-total lines.
+33. Scoreboard ML confidence is the mean `pModel` for the selected side; ML hit rate is the share of those selected sides that won. Show both overall and by sport, with sample sizes and the actual-minus-predicted gap. Keep Brier and same-game market comparison; never imply a small sport sample proves skill.
+34. Prediction Ledger date accordion has at most one open date. Grouping remains presentation-only and must not merge run records or affect dedupe, grading or counts.

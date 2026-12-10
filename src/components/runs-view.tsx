@@ -9,7 +9,7 @@ import type { BetC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import { groupRunsByDate, runKind, splitRuns } from "./ledger";
+import { groupRunsByDate, runKind, splitRuns, toggleExpandedDate } from "./ledger";
 import { LedgerExport } from "./ledger-export";
 
 function profit(p: PredC): number {
@@ -57,8 +57,6 @@ export default function RunsView({
   const [section, setSection] = useState<Section>("ledger");
   const { ledger: ledgerRuns, log: logRuns } = useMemo(() => splitRuns(runs), [runs]);
   const sectionRuns = section === "log" ? logRuns : ledgerRuns;
-  // The most recent slate date opens by default; one date panel reveals every sport/run from that slate.
-  const [expandedDates, setExpandedDates] = useState<Set<string> | null>(null);
   const [publishing, setPublishing] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [engine, setEngine] = useState<EngineMode>("all");
@@ -153,6 +151,8 @@ export default function RunsView({
     });
   }, [filtered]);
   const dateGroups = useMemo(() => groupRunsByDate(sorted), [sorted]);
+  // One slate date at a time; the most recent date is open initially.
+  const [expandedDate, setExpandedDate] = useState<string | null>(dateGroups[0]?.date ?? null);
 
   // ---- sports that appear in runs ----
   const activeSports = useMemo(() => {
@@ -193,7 +193,7 @@ export default function RunsView({
             key={id}
             title={hint}
             aria-pressed={section === id}
-            onClick={() => { setSection(id); setExpandedDates(null); }}
+            onClick={() => { setSection(id); setExpandedDate(null); }}
             className={cx(
               "clip-tag border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-all",
               section === id
@@ -211,7 +211,7 @@ export default function RunsView({
         {(["all", "official", "community"] as const).map((mode) => (
           <button
             key={mode}
-            onClick={() => { setViewMode(mode); setExpandedDates(null); }}
+            onClick={() => { setViewMode(mode); setExpandedDate(null); }}
             className={cx(
               "clip-tag border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-all",
               viewMode === mode
@@ -231,7 +231,7 @@ export default function RunsView({
 
         <Filter className="h-3.5 w-3.5 text-[#5f7089]" />
         <button
-          onClick={() => { setSportFilter(null); setExpandedDates(null); }}
+          onClick={() => { setSportFilter(null); setExpandedDate(null); }}
           className={cx(
             "clip-tag border px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
             !sportFilter
@@ -244,7 +244,7 @@ export default function RunsView({
         {activeSports.map((sp) => (
           <button
             key={sp}
-            onClick={() => { setSportFilter(sportFilter === sp ? null : sp); setExpandedDates(null); }}
+            onClick={() => { setSportFilter(sportFilter === sp ? null : sp); setExpandedDate(null); }}
             className={cx(
               "clip-tag border px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
               sportFilter === sp
@@ -267,7 +267,7 @@ export default function RunsView({
           <button
             key={id}
             title={hint}
-            onClick={() => { setEngine(id); setExpandedDates(null); }}
+            onClick={() => { setEngine(id); setExpandedDate(null); }}
             className={cx(
               "clip-tag border px-2.5 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
               engine === id ? "border-[#37ff8b]/45 bg-[#37ff8b]/14 text-[#37ff8b]" : "border-white/10 bg-white/[0.03] text-[#5f7089] hover:border-white/25",
@@ -355,8 +355,8 @@ export default function RunsView({
 
       {/* ============ Runs grouped by slate date ============ */}
       <div className="space-y-3">
-        {dateGroups.map((group, groupIndex) => {
-          const groupOpen = expandedDates === null ? groupIndex === 0 : expandedDates.has(group.date);
+        {dateGroups.map((group) => {
+          const groupOpen = expandedDate === group.date;
           const sportSet = new Set(group.runs.flatMap((run) => run.sports));
           const groupSports = [...sportSet].sort();
           const newPickKeys = new Set(
@@ -372,12 +372,7 @@ export default function RunsView({
           return (
             <Panel key={group.date} className="overflow-hidden p-0">
               <button
-                onClick={() => setExpandedDates((current) => {
-                  const next = new Set(current ?? (dateGroups[0] ? [dateGroups[0].date] : []));
-                  if (next.has(group.date)) next.delete(group.date);
-                  else next.add(group.date);
-                  return next;
-                })}
+                onClick={() => setExpandedDate((current) => toggleExpandedDate(current, group.date))}
                 aria-expanded={groupOpen}
                 className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left transition hover:bg-white/[0.025]"
               >

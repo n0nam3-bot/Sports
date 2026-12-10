@@ -18,7 +18,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/app/api/runs/route.ts` — List runs and launch a new pipeline run.
 - `src/app/api/scoreboard/route.ts` — Forecast skill / market comparison / calibration; latest results include pregame odds snapshots.
 - `src/app/api/setup/route.ts` — Bootstrap schema and seed agent roster.
-- `src/app/api/slate/route.ts` — Fetch game board for selected date / sports.
+- `src/app/api/slate/route.ts` — Fetch game board and persist / attach full pregame market snapshots for selected date / sports.
 - `src/app/api/version/route.ts` — Expose application release and feature marker.
 - `src/app/globals.css` — Next.js page / layout / global application styling.
 - `src/app/layout.tsx` — Next.js page / layout / global application styling.
@@ -36,15 +36,15 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/ledger.ts` — Pure Ledger / Log classification, counting, and non-destructive slate-date grouping rules.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
 - `src/components/runs-view.tsx` — Prediction Ledger / Log view grouped by slate date; each independent run remains separate, and carried Log picks are labelled reference-only.
-- `src/components/scoreboard-view.tsx` — Scoreboard, latest results with pregame moneylines/provider (or labelled historical fair-price fallback), and admin daily-job action.
+- `src/components/scoreboard-view.tsx` — Scoreboard with overall / per-sport ML confidence vs hit rate, Brier / market comparison, latest results with pregame moneylines and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
-- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays / leans, and per-game pregame odds plus saved analysis in Tonight's Board.
+- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays / leans, and per-game frozen pregame ML / spread / total / team totals plus saved analysis in Tonight's Board.
 
 ## Database
 
 - `src/db/index.ts` — Lazy PostgreSQL pool / database proxy.
-- `src/db/schema.ts` — Drizzle tables / JSON types.
+- `src/db/schema.ts` — Drizzle tables / JSON types, including `pregame_odds_snapshots`.
 
 ## Domain and infrastructure modules
 
@@ -58,7 +58,8 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/engine.ts` — End-to-end slate, candidate, review, selection, persistence and forecast orchestration.
 - `src/lib/espn.ts` — ESPN site-API fetches and sports payload parsing.
 - `src/lib/fighter-stats.ts` — ESPN core API fighter / bout / post-fight stats.
-- `src/lib/forecast.ts` — Forecast types, current-before-kickoff / saved-after-kickoff moneyline snapshot selection, historical odds conversion, Brier score, market comparison and calibration.
+- `src/lib/forecast.ts` — Forecast types, historical moneyline conversion, Brier score, market comparison and calibration.
+- `src/lib/pregame-odds.ts` — Full market snapshot validation, completeness comparison and pregame / saved / legacy fallback selection.
 - `src/lib/grading.ts` — Team and MMA wager settlement.
 - `src/lib/health.ts` — Track-record gates and statistical standing.
 - `src/lib/ledger-export.ts` — Ledger text / CSV export with privacy-safe reporting.
@@ -85,8 +86,10 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/edge.test.ts`
 - `tests/espn-parse.test.ts`
 - `tests/fake-espn.ts`
-- `tests/forecast.test.ts` — forecast scoring, exact/fair moneyline conversion, and pregame snapshot display rules.
-- `tests/ledger.test.ts` — Ledger / Log classification, badge count and same-date grouping (no run merge).
+- `tests/forecast.test.ts` — forecast scoring, exact/fair moneyline conversion, and moneyline snapshot display rules.
+- `tests/pregame-odds.test.ts` — full-market snapshot selection, coverage preservation, and no live-price substitution.
+- `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), and single-open date toggle.
+- `tests/schema-upgrade.test.ts` — verifies full pregame snapshot table bootstrap and JSONB persistence.
 - `tests/grading.test.ts`
 - `tests/helpers.ts`
 - `tests/ledger-export.integration.test.ts`

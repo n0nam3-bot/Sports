@@ -117,6 +117,12 @@ test("calibration bins: edges, counts, and predicted vs actual", () => {
 test("the scoreboard groups by sport, biggest sample first, and reports the whole book too", () => {
   const sb = scoreForecasts([...many(3, 1, 0.6, 0.58, "nba"), ...many(1, 1, 0.65, null, "ufc"), ...many(5, 4, 0.6, 0.6, "nhl")]);
   assert.deepEqual(sb.bySport.map((s) => [s.sport, s.score.n]), [["nhl", 9], ["nba", 4], ["ufc", 2]]);
+  const nba = sb.bySport.find((s) => s.sport === "nba")!.score;
+  assert.ok(close(nba.avgP, 0.6));
+  assert.ok(close(nba.hitRate, 0.75));
+  const ufc = sb.bySport.find((s) => s.sport === "ufc")!.score;
+  assert.ok(close(ufc.avgP, 0.65));
+  assert.ok(close(ufc.hitRate, 0.5));
   assert.equal(sb.overall.n, 15);
   assert.equal(sb.overall.hits, 9);
   assert.equal(sb.calibration.reduce((s, b) => s + b.n, 0), 15);

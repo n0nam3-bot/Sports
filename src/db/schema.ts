@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { PlaybookParams } from "../lib/playbook";
+import type { OddsInfo } from "../lib/espn";
 
 export type AgentLayer = "scout" | "analyst" | "council";
 
@@ -370,4 +371,21 @@ export type AgentPlaybookRow = typeof agentPlaybooks.$inferSelect;
 export type RunRow = typeof runs.$inferSelect;
 export type PredictionRow = typeof predictions.$inferSelect;
 export type UserBetRow = typeof userBets.$inferSelect;
+/** First useful sportsbook quote observed before kickoff, retained for all markets after the feed turns live. */
+export const pregameOddsSnapshots = pgTable(
+  "pregame_odds_snapshots",
+  {
+    id: serial("id").primaryKey(),
+    slateDate: text("slate_date").notNull(),
+    sport: text("sport").notNull(),
+    eventId: text("event_id").notNull(),
+    matchup: text("matchup").notNull(),
+    startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+    odds: jsonb("odds").$type<OddsInfo>().notNull(),
+    capturedAt: timestamp("captured_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("pregame_odds_snapshots_game_idx").on(t.slateDate, t.sport, t.eventId)],
+);
+
 export type ForecastRow = typeof forecasts.$inferSelect;
+export type PregameOddsSnapshotRow = typeof pregameOddsSnapshots.$inferSelect;

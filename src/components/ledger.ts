@@ -68,3 +68,8 @@ export function groupRunsByDate<T extends { slateDate: string }>(runs: readonly 
   }
   return [...groups.entries()].map(([date, groupedRuns]) => ({ date, runs: groupedRuns }));
 }
+
+/** Toggle one open slate-date panel; opening another always closes the previous one. */
+export function toggleExpandedDate(current: string | null, date: string): string | null {
+  return current === date ? null : date;
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRunsByDate, isLogRun, ledgerCount, runKind, splitRuns, type RunLike } from "../src/components/ledger";
+import { groupRunsByDate, isLogRun, ledgerCount, runKind, splitRuns, toggleExpandedDate, type RunLike } from "../src/components/ledger";
 
 const fresh = { carried: false };
 const standing = { carried: true };
@@ -74,6 +74,12 @@ test("the Ledger badge counts finished runs that released something — not pass
   assert.equal(ledgerCount([]), 0);
 });
 
+
+test("the date accordion allows only one open date and closes the current date when tapped again", () => {
+  assert.equal(toggleExpandedDate(null, "2026-12-09"), "2026-12-09");
+  assert.equal(toggleExpandedDate("2026-12-09", "2026-12-08"), "2026-12-08", "opening another date replaces the open date");
+  assert.equal(toggleExpandedDate("2026-12-09", "2026-12-09"), null, "tapping the open date collapses it");
+});
 
 test("date grouping puts separately-run sports together without merging or reordering their runs", () => {
   const runs = [

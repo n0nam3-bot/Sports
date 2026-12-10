@@ -7,12 +7,20 @@
 | Item | Verified state at 2026-12-09 |
 |---|---|
 | Repository | [n0nam3-bot/Sports](https://github.com/n0nam3-bot/Sports), public, branch `main` |
-| Application | v5.7.0 **Pregame Odds + Date-Grouped Ledger** candidate in this package; engine v5; playbook v6. See `src/lib/release.ts`. |
-| Public `main` baseline for this delivery | `2d60d7da595deddcda618aa6d8a2719add6e587d` (full SHA resolved from the public `main` patch; source base for this package, not a predicted post-upload SHA). |
-| Application source baseline | `d8286d666e153d845a2f6f64c72752902504d23a`; v5.6.0 forecast-card placement is already on `main`; this v5.7.0 candidate also preserves the original pregame moneyline on live/final Tonight's Board cards and groups Ledger runs by date. |
-| Upload inbox | `uploads/` and the deletion-capable `.github/workflows/unpack-update.yml` are active. The workflow uses the repository secret `NEONSLIP_GITHUB_TOKEN`; the organization ZIP was extracted successfully. |
-| Vercel | The corrected `ignoreCommand` is `bash scripts/vercel-ignore-build.sh` (35 characters); the daily cron is preserved. The owner confirmed that the corrected Vercel deployment passed. Real skip/build behaviour for docs-only versus application changes remains unverified. |
-| Recorded app checks | The current source has 297 test declarations across 21 test files. Focused forecast and ledger checks are recorded in the delivery manifest; full suite, application/test typechecks, Next build and ESLint were not run because dependencies are unavailable in this sandbox. The v5.5.1 results are historical only. |
+| Application | v5.8.0 **Full Pregame Markets + ML Scoreboard** candidate in this package; engine v5 and playbook v6 unchanged. See `src/lib/release.ts`. |
+| Public `main` baseline for this delivery | `a9c523e4b65abbcf713f4e2abd41a0ad3bcd9b88` (full SHA resolved from the public `main` commit patch; source base, not a predicted post-upload SHA). |
+| Application behaviour | `/api/slate` now saves the full pregame sportsbook quote (moneyline, spread, spread prices, game total, over/under prices and team totals) in `pregame_odds_snapshots`. Live/final cards use only that frozen quote. The Ledger allows one expanded date at a time. Scoreboard exposes average stated ML probability and ML hit rate overall and by sport. |
+| Historical limitation | Full-market snapshots begin when the updated app sees a game before kickoff. Older games may have only the previously stored forecast moneylines; no historical spread / totals data is fabricated. |
+| Upload inbox | `uploads/` and the deletion-capable `.github/workflows/unpack-update.yml` are active. The workflow uses the repository secret `NEONSLIP_GITHUB_TOKEN`; prior ZIP extractions were owner-confirmed successful. |
+| Vercel | The corrected `ignoreCommand` is `bash scripts/vercel-ignore-build.sh` (35 characters); the daily cron is preserved. The owner confirmed the corrected deployment passed. Live docs-only skip vs app-change build behaviour remains unverified. |
+| Checks | Focused forecast, pregame-odds and Ledger tests: 29/29 passed using a dependency-free TypeScript transpilation harness. All 14 changed TS/TSX files passed syntax transpilation. PGlite schema-upgrade integration, full suite, app/test typechecks, Next build and ESLint were not run because project dependencies are unavailable in this sandbox. |
+
+## Current application notes (v5.8.0 candidate — this package)
+
+- Full pregame markets are captured by `GET /api/slate` only while a game is still pregame. The quote is keyed by `slateDate|sport|eventId`; a more complete saved quote is not overwritten by a later partial feed. At live/final, `GameCard` ignores current feed odds and reads the saved snapshot. Older forecasts can supply moneyline only; missing historical spread / totals / team totals remain clearly unavailable.
+- The new database table is created by `ensureSchema()` on first request after deployment. It is mirrored in Drizzle and raw SQL and covered by `tests/schema-upgrade.test.ts`; the integration test was added but could not be executed without dependencies.
+- The Prediction Ledger date accordion stores a single expanded date. Date grouping still does not merge run records or change pick identity / counts.
+- Scoreboard overall and sport cards show mean stated ML win probability, ML hit rate and the actual-minus-predicted gap. Brier and same-game market comparison remain the primary skill checks; small sport samples are descriptive only.
 
 ## Read these project records
 

@@ -12,9 +12,11 @@ export interface TeamInfoC {
 export interface InjuryC { team: string; player: string; status: string; detail: string }
 export interface OddsC {
   provider: string; details: string; homeSpread: number | null;
+  homeSpreadOdds: number | null; awaySpreadOdds: number | null;
   homeML: number | null; awayML: number | null; overUnder: number | null;
   overOdds: number | null; underOdds: number | null;
   homeTeamTotal: number | null; awayTeamTotal: number | null;
+  teamTotalsDerived: boolean;
 }
 export interface RestC {
   homeDays: number; awayDays: number; homeB2B: boolean; awayB2B: boolean;
@@ -26,7 +28,7 @@ export interface ProbableC {
 export interface GameC {
   eventId: string; sport: string; sportLabel: string; name: string; matchup: string;
   startTime: string; status: "pre" | "in" | "post"; statusDetail: string; venue: string;
-  home: TeamInfoC; away: TeamInfoC; odds: OddsC | null; injuries: InjuryC[]; rest: RestC | null;
+  home: TeamInfoC; away: TeamInfoC; odds: OddsC | null; pregameOdds?: OddsC | null; injuries: InjuryC[]; rest: RestC | null;
   context: { homeProbables: ProbableC[]; awayProbables: ProbableC[]; notes: string[]; lineupPosted: boolean };
   combat?: {
     weightClass: string; scheduledRounds: number; titleFight: boolean; cardSegment: string;

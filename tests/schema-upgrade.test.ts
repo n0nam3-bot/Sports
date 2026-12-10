@@ -50,6 +50,9 @@ test("ensureSchema upgrades a v4 database in place, keeping every legacy row", a
   assert.ok((await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='agents'`)).some((c) => c.column_name === "prompt_version"));
   assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='user_bets'`)).length, 1);
   assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='forecasts'`)).length, 1, "the forecasts table is created");
+  assert.equal((await rows(`SELECT 1 FROM information_schema.tables WHERE table_name='pregame_odds_snapshots'`)).length, 1, "full pregame market snapshots table is created");
+  const oddsColumns = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='pregame_odds_snapshots'`)).map((r) => r.column_name);
+  for (const column of ["slate_date", "sport", "event_id", "odds", "captured_at"]) assert.ok(oddsColumns.includes(column), `pregame_odds_snapshots.${column}`);
 
   // legacy prediction survived, flagged as a v4 book-priced pick
   const [p] = await rows(`SELECT pick, outcome, engine_version, price_source, model_prob, min_price, confidence FROM predictions WHERE dedupe_key='legacy-key-1'`);
@@ -124,6 +127,26 @@ test("playbooks: a v5 database gains the playbook columns and table, and the old
   const [after] = await rows(`SELECT wins FROM agents WHERE agent_key='scout-quant'`);
   assert.equal(after.wins, 0, "the new playbook's record is untouched by a pre-playbook pick");
   assert.equal((await rows(`SELECT wins FROM agent_playbooks WHERE agent_key='scout-quant'`))[0].wins, 41, "the archive took the late result");
+});
+
+test("full pregame odds snapshots are writable and preserve every market in JSONB", async () => {
+  const { db } = await import("../src/db");
+  const { pregameOddsSnapshots } = await import("../src/db/schema");
+  const quote = {
+    provider: "Test Book", details: "AAA -2.5", homeSpread: -2.5,
+    homeSpreadOdds: -110, awaySpreadOdds: -110, homeML: -145, awayML: 125,
+    overUnder: 218.5, overOdds: -105, underOdds: -115,
+    homeTeamTotal: 110.5, awayTeamTotal: 108, teamTotalsDerived: false,
+  };
+  await db.insert(pregameOddsSnapshots).values({
+    slateDate: "2026-12-09", sport: "nba", eventId: "SNAP-1", matchup: "BBB @ AAA",
+    startTime: new Date("2026-12-09T23:00:00.000Z"), odds: quote,
+  });
+  const [saved] = await db.select().from(pregameOddsSnapshots);
+  assert.deepEqual(saved.odds, quote);
+  assert.equal(saved.odds.homeSpread, -2.5);
+  assert.equal(saved.odds.overUnder, 218.5);
+  assert.equal(saved.odds.homeTeamTotal, 110.5);
 });
 
 test("the pre-existing prediction is still readable through the app's own schema", async () => {

@@ -11,6 +11,11 @@ import { Chip, Panel, cx } from "./ui";
 const pc = (x: number | null, d = 1): string => (x == null ? "—" : `${(x * 100).toFixed(d)}%`);
 const br = (x: number | null): string => (x == null ? "—" : x.toFixed(3));
 const signed = (x: number | null): string => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(3)}`);
+const ppGap = (actual: number | null, predicted: number | null): string => {
+  if (actual == null || predicted == null) return "—";
+  const gap = (actual - predicted) * 100;
+  return `${gap >= 0 ? "+" : "−"}${Math.abs(gap).toFixed(1)} pp`;
+};
 
 const VERDICT: Record<Verdict, { tone: string; title: string }> = {
   "too early": { tone: "slate", title: "Too early to tell" },
@@ -184,9 +189,14 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
 
           <div className="flex flex-wrap gap-2">
             <Stat
-              label="Winners picked"
+              label="ML pick hit rate"
               value={pc(o.hitRate)}
-              sub={o.marketHitRatePaired != null ? `backing the market's favourite on the same games: ${pc(o.marketHitRatePaired)}` : "no market to compare"}
+              sub={`${o.hits} of ${o.n} selected teams/fighters won`}
+            />
+            <Stat
+              label="Avg stated ML chance"
+              value={pc(o.avgP)}
+              sub="average win probability assigned to our selected side"
             />
             <Stat label="Our Brier" value={br(o.brier)} sub="coin flip = 0.250 · lower is better" />
             <Stat
@@ -206,30 +216,40 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
             />
           </div>
 
-          <Panel className="overflow-x-auto">
-            <div className="min-w-[34rem]">
-              <div className="grid grid-cols-[1.2fr_0.6fr_0.8fr_0.8fr_1fr_1.4fr] gap-2 border-b border-white/8 px-4 py-2 font-mono text-[9px] uppercase tracking-[0.18em] text-[#5f7089]">
-                <span>sport</span>
-                <span>games</span>
-                <span>winners</span>
-                <span>our Brier</span>
-                <span>vs market</span>
-                <span>verdict</span>
-              </div>
+          <div className="space-y-1.5">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Moneyline forecast record by sport</h3>
+            <p className="font-mono text-[10px] leading-relaxed text-[#5f7089]">
+              Each row compares the average win chance assigned to our selected team/fighter with the actual ML hit rate. Actual − call is descriptive calibration, not proof of skill; small samples can swing sharply.
+            </p>
+            <Panel className="grid gap-3 p-3 sm:grid-cols-2">
               {sb.bySport.map(({ sport, score: s }) => (
-                <div key={sport} className="grid grid-cols-[1.2fr_0.6fr_0.8fr_0.8fr_1fr_1.4fr] items-center gap-2 border-t border-white/6 px-4 py-2 font-mono text-[11px] text-[#b9c8dc]">
-                  <span className="font-bold uppercase text-[#d7e3f0]">{sport}</span>
-                  <span>{s.n}</span>
-                  <span>{pc(s.hitRate, 0)}</span>
-                  <span>{br(s.brier)}</span>
-                  <span>{s.nPaired ? signed(s.edge) : "—"}</span>
-                  <span>
+                <div key={sport} className="rounded border border-white/8 bg-white/[0.025] p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-display text-[15px] font-bold uppercase text-[#d7e3f0]">{sport}</span>
+                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5f7089]">{s.n} ML forecast{s.n === 1 ? "" : "s"}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">avg call</div>
+                      <div className="font-mono text-[16px] font-bold text-[#39d5ff]">{pc(s.avgP, 0)}</div>
+                    </div>
+                    <div>
+                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">correct</div>
+                      <div className="font-mono text-[16px] font-bold text-[#37ff8b]">{pc(s.hitRate, 0)}</div>
+                    </div>
+                    <div title="Actual ML hit rate minus average stated win probability">
+                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">actual − call</div>
+                      <div className="font-mono text-[16px] font-bold text-[#b9c8dc]">{ppGap(s.hitRate, s.avgP)}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/6 pt-2">
+                    <span className="font-mono text-[9px] text-[#71839c]">Brier {br(s.brier)} · vs market {s.nPaired ? signed(s.edge) : "—"}</span>
                     <Chip tone={VERDICT[s.verdict].tone}>{VERDICT[s.verdict].title}</Chip>
-                  </span>
+                  </div>
                 </div>
               ))}
-            </div>
-          </Panel>
+            </Panel>
+          </div>
 
           <div className="space-y-2">
             <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Do our percentages mean what they say?</h3>
@@ -269,7 +289,7 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
                       <div className="min-w-0 font-mono text-[11px]">
                         <div className="truncate font-bold text-[#d7e3f0]">{r.matchup}</div>
                         <div className="text-[#8fa3bd]">
-                          we picked <b className="text-[#d7e3f0]">{r.pick}</b> {pc(r.pModel, 0)}
+                          <span className="text-[#5f7089]">{r.sport.toUpperCase()} · ML call:</span> <b className="text-[#d7e3f0]">{r.pick}</b> {pc(r.pModel, 0)}
                           {r.pMarket != null ? ` · market ${pc(r.pMarket, 0)}` : ""} · <span className="text-[#5f7089]">{r.slateDate}</span>
                         </div>
                         {prices && (

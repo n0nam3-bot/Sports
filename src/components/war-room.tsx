@@ -13,7 +13,7 @@ import { ForecastAnalysis, useForecastRows } from "./forecast-panel";
 import { MARKET_OPTIONS, optionsForSports, type MarketOption } from "@/lib/markets";
 import { DISCIPLINES } from "@/lib/discipline";
 import { fairAmerican } from "@/lib/edge";
-import { pregameMoneylineSnapshot } from "@/lib/forecast";
+import { selectPregameOdds } from "@/lib/pregame-odds";
 
 const LAYER_DOT: Record<string, string> = {
   scout: "#39d5ff",
@@ -770,15 +770,26 @@ function GameCard({
 }) {
   const dead = g.status !== "pre";
   const o = g.odds;
-  const pregameMl = pregameMoneylineSnapshot({
+  const pregameSelection = selectPregameOdds({
     status: g.status,
-    currentHomeML: o?.homeML,
-    currentAwayML: o?.awayML,
-    currentProvider: o?.provider,
-    savedHomeML: forecast?.homeML,
-    savedAwayML: forecast?.awayML,
-    savedProvider: forecast?.oddsProvider,
+    current: o,
+    saved: g.pregameOdds ?? null,
+    forecastHomeML: forecast?.homeML,
+    forecastAwayML: forecast?.awayML,
+    forecastProvider: forecast?.oddsProvider,
   });
+  const pregameOdds = pregameSelection.odds;
+  const pregameMl = {
+    homeML: pregameOdds?.homeML ?? null,
+    awayML: pregameOdds?.awayML ?? null,
+  };
+  const missingMarket = pregameSelection.source === "unavailable" ? "not captured" : "—";
+  const spreadLabel = pregameOdds?.details?.trim() || (pregameOdds?.homeSpread != null
+    ? `${g.home.abbr} ${pregameOdds.homeSpread > 0 ? "+" : ""}${pregameOdds.homeSpread}`
+    : missingMarket);
+  const teamTotalsLabel = pregameOdds?.homeTeamTotal != null && pregameOdds.awayTeamTotal != null
+    ? `${g.away.abbr} ${pregameOdds.awayTeamTotal} · ${g.home.abbr} ${pregameOdds.homeTeamTotal}`
+    : missingMarket;
   const homeRest = g.rest ? restTag(g.rest.homeDays, g.rest.homeB2B, g.rest.home3in4, g.rest.homeTravel) : null;
   const awayRest = g.rest ? restTag(g.rest.awayDays, g.rest.awayB2B, g.rest.away3in4, g.rest.awayTravel) : null;
 
@@ -814,15 +825,17 @@ function GameCard({
         )}
       </div>
 
-      {/* Keep pregame betting prices visible after kickoff. Live/final cards use the saved pregame quote, never a live quote. */}
+      {/* Full pregame quote is frozen at kickoff and never replaced by live prices. */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.16em]">
-        <span className="text-[#8fa3bd]">{g.combat ? "pregame book line" : "pregame moneyline"}</span>
+        <span className="text-[#8fa3bd]">pregame odds snapshot</span>
         <span className="text-[#5f7089]">
-          {pregameMl.source === "saved"
-            ? `${pregameMl.provider ?? "book source not recorded"} · saved`
-            : pregameMl.source === "feed"
-              ? `${pregameMl.provider ?? "sportsbook feed"} · pregame`
-              : "no saved sportsbook moneyline"}
+          {pregameSelection.source === "saved"
+            ? `${pregameOdds?.provider || "sportsbook"} · saved`
+            : pregameSelection.source === "feed"
+              ? `${pregameOdds?.provider || "sportsbook feed"} · captured pregame`
+              : pregameSelection.source === "forecast"
+                ? `${pregameOdds?.provider || "legacy forecast"} · moneyline only`
+                : "no pregame snapshot captured"}
         </span>
       </div>
       {/* teams */}
@@ -909,19 +922,28 @@ function GameCard({
         </>
       ) : (
       <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/6 pt-3 font-mono text-center">
-        <div className="rounded bg-white/[0.03] px-1 py-1.5">
+        <div className="rounded bg-white/[0.03] px-1 py-1.5" title="Saved pregame point spread and original spread prices, when supplied by the book.">
           <div className="text-[8.5px] uppercase tracking-[0.18em] text-[#3d4c63]">spread</div>
-          <div className="text-[11px] font-bold text-[#39d5ff]">{o?.details || "—"}</div>
+          <div className="text-[11px] font-bold text-[#39d5ff]">{spreadLabel}</div>
+          {(pregameOdds?.homeSpreadOdds != null || pregameOdds?.awaySpreadOdds != null) && (
+            <div className="mt-0.5 text-[9px] text-[#71839c]">
+              {g.home.abbr} {pregameOdds.homeSpreadOdds != null ? fmtOdds(pregameOdds.homeSpreadOdds) : "—"} · {g.away.abbr} {pregameOdds.awaySpreadOdds != null ? fmtOdds(pregameOdds.awaySpreadOdds) : "—"}
+            </div>
+          )}
         </div>
-        <div className="rounded bg-white/[0.03] px-1 py-1.5">
+        <div className="rounded bg-white/[0.03] px-1 py-1.5" title="Saved pregame game total and original over/under prices, when supplied by the book.">
           <div className="text-[8.5px] uppercase tracking-[0.18em] text-[#3d4c63]">total</div>
-          <div className="text-[11px] font-bold text-[#9d7bff]">{o?.overUnder ?? "—"}</div>
+          <div className="text-[11px] font-bold text-[#9d7bff]">{pregameOdds?.overUnder ?? missingMarket}</div>
+          {(pregameOdds?.overOdds != null || pregameOdds?.underOdds != null) && (
+            <div className="mt-0.5 text-[9px] text-[#71839c]">
+              O {pregameOdds.overOdds != null ? fmtOdds(pregameOdds.overOdds) : "—"} · U {pregameOdds.underOdds != null ? fmtOdds(pregameOdds.underOdds) : "—"}
+            </div>
+          )}
         </div>
-        <div className="rounded bg-white/[0.03] px-1 py-1.5">
+        <div className="rounded bg-white/[0.03] px-1 py-1.5" title={pregameOdds?.teamTotalsDerived ? "Derived from the pregame game total and spread; not separately posted by the book." : "Saved pregame team totals."}>
           <div className="text-[8.5px] uppercase tracking-[0.18em] text-[#3d4c63]">tm totals</div>
-          <div className="text-[11px] font-bold text-[#8fa3bd]">
-            {o?.homeTeamTotal != null ? `${o.awayTeamTotal ?? "?"}/${o.homeTeamTotal}` : "—"}
-          </div>
+          <div className="text-[10px] font-bold text-[#8fa3bd]">{teamTotalsLabel}</div>
+          {pregameOdds?.teamTotalsDerived && <div className="mt-0.5 text-[8px] text-[#5f7089]">derived</div>}
         </div>
       </div>
       )}

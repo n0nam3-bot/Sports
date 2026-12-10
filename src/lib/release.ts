@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.7.0",
-  name: "Pregame Odds + Date-Grouped Ledger",
+  version: "5.8.0",
+  name: "Full Pregame Markets + ML Scoreboard",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -55,6 +55,11 @@ export const RELEASE = {
     tonightsBoardPregameMoneylines: true,
     ledgerDateGrouping: true,
     logCarriedReferenceLabels: true,
+    // product (5.8.0)
+    fullPregameMarketSnapshots: true,
+    savedSpreadTotalAndTeamTotals: true,
+    singleOpenLedgerDateAccordion: true,
+    scoreboardMlConfidenceBySport: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

@@ -92,7 +92,7 @@ The 23 historical one-shot `patch_*.py` / `fix_*.py` / `rewrite_scope.js` root f
 - `src/lib/team-model.ts`, `mma-model.ts`, `mma-picks.ts`, `edge.ts`, `selection.ts` own the core pricing and selection logic.
 - `src/lib/agents.ts`, `playbook.ts`, `roster.ts`, `health.ts` own reviewer playbooks, records, gating and ladder behaviour.
 - `src/lib/grading.ts`, `daily.ts`, `forecast.ts`, `ledger-export.ts`, `bets.ts` own grading, forecasts, daily jobs and user tracking.
-- `src/lib/schema.ts` bootstraps raw additive SQL; `src/db/schema.ts` mirrors the Drizzle model.
+- `src/lib/schema.ts` bootstraps raw additive SQL; `src/db/schema.ts` mirrors the Drizzle model. `src/app/api/slate/route.ts` records full pregame sportsbook quotes in `pregame_odds_snapshots`, with selection rules in `src/lib/pregame-odds.ts`.
 - `src/components/app-shell.tsx` coordinates UI state and top-level views; individual `*-view.tsx` modules own their screens.
 
 For complete file-by-file descriptions and named tests, see `docs/architecture/SOURCE_INVENTORY.md` and PROJECT_BIBLE §§4–15.
