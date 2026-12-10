@@ -45,6 +45,14 @@ See PROJECT_BIBLE §15 for scenario details and mutation-testing lessons.
 - Targeted validation in the preparation sandbox: strict no-emit type check of the actual exported `MoneylineBetSummary` contract passed; `scoreboard-view.tsx` syntax transpilation passed with zero diagnostics.
 - Full `npm run typecheck`, `npm test`, `npm run typecheck:tests`, `npm run build` and `npm run lint` were not run locally because the project dependencies are unavailable. A fresh Vercel build after extraction is the required full application TypeScript / production-build verification. Do not treat the original failed build as a pass.
 
+## v5.8.2 Scoreboard forecast-accuracy visual clarity
+
+- In **Forecast accuracy by sport**, use one cyan horizontal bar for the actual win rate and an amber vertical marker for average predicted probability. Use the exact labels **Actual win rate** and **Avg predicted probability** in both the legend and the displayed values.
+- Show the sample as a count of **graded forecasts**, not bets or generic games. Visually de-emphasize sports with fewer than 10 forecasts and retain the explicit small-sample warning.
+- Keep the calibration chart's visual semantics identical: cyan = actual forecast win rate, amber = average predicted probability, violet = actual settled BET win rate. The accompanying text must explain that all forecasts count regardless of whether a bet was placed, while violet is only qualifying settled Ledger BETs.
+- Verify that the marker is omitted when average predicted probability is null, all displayed widths / marker positions stay within 0–100%, and mobile rows remain readable without horizontal overflow.
+- This is a presentation-only release. Forecast values, sample counts, calibration calculations, Ledger BET W–L, scoring, API and betting behaviour must remain unchanged.
+
 ## Infrastructure acceptance
 
 Before shipping an update-pipeline change:

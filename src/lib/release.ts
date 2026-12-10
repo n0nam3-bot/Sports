@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.8.1",
-  name: "Pregame Market Recovery + BET Calibration",
+  version: "5.8.2",
+  name: "Scoreboard Forecast Accuracy Clarity",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -66,6 +66,8 @@ export const RELEASE = {
     scoreboardSettledMoneylineBetRecord: true,
     scoreboardBetCalibrationBands: true,
     compactSportForecastAccuracy: true,
+    scoreboardSharedForecastAccuracyVisuals: true,
+    scoreboardPlainLanguageForecastLabels: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

@@ -194,8 +194,8 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
             <p className="font-mono text-[12px] leading-relaxed text-[#b9c8dc]">{reading(o)}</p>
           </Panel>
           <div className="flex flex-wrap gap-2">
-            <Stat label="ML forecast hit rate" value={pc(o.hitRate)} sub={`${o.hits} of ${o.n} selected teams/fighters won`} />
-            <Stat label="Avg stated ML chance" value={pc(o.avgP)} sub="average win probability assigned to our selected side" />
+            <Stat label="Actual ML win rate" value={pc(o.hitRate)} sub={`${o.hits} of ${o.n} selected teams/fighters won`} />
+            <Stat label="Avg predicted ML probability" value={pc(o.avgP)} sub="average win probability assigned to our selected side" />
             <Stat label="Moneyline BET record" value={bets ? moneylineRecord(bets) : "—"} sub={bets ? moneylineRecordDetail(bets) : "settled Ledger moneyline picks"} tone="text-[#c4a2ff]" />
             <Stat label="Our Brier" value={br(o.brier)} sub="coin flip = 0.250 · lower is better" />
             <Stat
@@ -218,45 +218,58 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Forecast accuracy by sport</h3>
               <div className="flex flex-wrap items-center gap-3 font-mono text-[9px] uppercase tracking-[0.12em] text-[#71839c]">
-                <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#ffb020]" /> Avg call</span>
-                <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#39d5ff]" /> Actually won</span>
+                <span className="inline-flex items-center gap-1.5"><i className="h-2 w-3 rounded-sm bg-[#39d5ff]" /> Actual win rate</span>
+                <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] rounded-sm bg-[#ffb020]" /> Avg predicted probability</span>
               </div>
             </div>
             <Panel className="divide-y divide-white/6">
               {sb.bySport.map(({ sport, score: s }) => (
-                <div key={sport} className="grid grid-cols-[3.6rem_minmax(0,1fr)_5.6rem] items-center gap-3 px-3 py-2.5 font-mono text-[10px] sm:grid-cols-[4.5rem_minmax(0,1fr)_6.5rem] sm:px-4">
-                  <div className="min-w-0">
-                    <div className="font-bold uppercase text-[#d7e3f0]">{sport}</div>
-                    <div className="text-[9px] text-[#5f7089]">{s.n} games</div>
+                <div key={sport} className={cx("space-y-2 px-3 py-3 font-mono sm:px-4", s.n < 10 && "opacity-75")}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-bold text-[10px] uppercase text-[#d7e3f0]">{sport}</span>
+                    <span className="text-[9px] text-[#5f7089]">{s.n} graded forecast{s.n === 1 ? "" : "s"}</span>
                   </div>
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="h-1.5 overflow-hidden rounded-sm bg-white/[0.06]" title={`average call ${pc(s.avgP, 0)}`}>
-                      <div className="h-full rounded-sm bg-[#ffb020]" style={{ width: `${(s.avgP ?? 0) * 100}%` }} />
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-sm bg-white/[0.06]" title={`selected side won ${pc(s.hitRate, 0)}`}>
-                      <div className="h-full rounded-sm bg-[#39d5ff]/80" style={{ width: `${(s.hitRate ?? 0) * 100}%` }} />
-                    </div>
+                  <div
+                    className="relative h-2.5 rounded-full bg-white/[0.06]"
+                    title={`actual win rate ${pc(s.hitRate, 0)}; average predicted probability ${pc(s.avgP, 0)}`}
+                  >
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-full bg-[#39d5ff]"
+                      style={{ width: `${Math.max(0, Math.min(1, s.hitRate ?? 0)) * 100}%` }}
+                    />
+                    {s.avgP != null && (
+                      <div
+                        className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded-full bg-[#ffb020] shadow-[0_0_7px_rgba(255,176,32,0.35)]"
+                        style={{ left: `${Math.max(0, Math.min(1, s.avgP)) * 100}%` }}
+                      />
+                    )}
                   </div>
-                  <div className="text-right leading-relaxed">
-                    <div className="text-[#ffb020]">{pc(s.avgP, 0)} call</div>
-                    <div className="text-[#39d5ff]">{pc(s.hitRate, 0)} won</div>
+                  <div className="grid grid-cols-2 gap-2 font-mono">
+                    <div className="min-w-0">
+                      <div className="text-[8px] uppercase tracking-[0.08em] text-[#ffb020]">Avg predicted probability</div>
+                      <div className="text-[11px] font-bold text-[#ffb020]">{pc(s.avgP, 0)}</div>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <div className="text-[8px] uppercase tracking-[0.08em] text-[#39d5ff]">Actual win rate</div>
+                      <div className="text-[11px] font-bold text-[#39d5ff]">{pc(s.hitRate, 0)}</div>
+                    </div>
                   </div>
                 </div>
               ))}
             </Panel>
             <p className="px-1 font-mono text-[9px] leading-relaxed text-[#5f7089]">
-              Forecasts only; this compact comparison is not a betting record. Small sport samples can swing sharply.
+              Each cyan bar is how often the pick won; the amber tick is the average probability assigned before the games. Counts are graded forecasts, not bets. Sports with fewer than 10 forecasts are small samples and can swing sharply.
             </p>
           </div>
           <div className="space-y-2">
             <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Do our percentages mean what they say?</h3>
             <p className="font-mono text-[10px] leading-relaxed text-[#5f7089]">
-              Forecasts include every graded game, whether we bet or not. The purple bars show the settled team moneyline and fight-winner BETs released from the Ledger in the same probability band. The amber tick is what we said; the cyan bar is how often the forecast won. Bands with under 10 results are mostly noise.
+              Forecasts include every graded game, whether we bet or not. Cyan shows the actual win rate in each probability band; the amber tick marks average predicted probability. Violet shows the actual win rate for qualifying settled moneyline BETs in that same band. Bands with under 10 forecasts are mostly noise.
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#71839c]">
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#39d5ff]" /> All forecasts</span>
-              <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] bg-[#ffb020]" /> Stated probability</span>
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c4a2ff]" /> Actual BETs</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-3 rounded-sm bg-[#39d5ff]" /> Actual win rate</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] bg-[#ffb020]" /> Avg predicted probability</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c4a2ff]" /> Actual BET win rate</span>
             </div>
             <Panel className="divide-y divide-white/6">
               {sb.calibration.map((b) => {

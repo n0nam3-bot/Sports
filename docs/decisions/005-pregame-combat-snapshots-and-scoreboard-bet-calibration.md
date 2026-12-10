@@ -30,3 +30,8 @@ The Scoreboard also presented forecast calibration and a large per-sport forecas
 ## Verification required
 
 Focused helper tests cover combat capture, partial-market preservation, legacy compatibility, wager category/stake filtering, deduplication, settlement states and BET calibration. Database integration, full suite, application/type test checks, Next build, lint, Actions extraction, Vercel deployment and phone acceptance remain separate checks and must not be inferred from the focused tests.
+
+
+## Follow-up presentation refinement (v5.8.2)
+
+The per-sport comparison uses the same visual language as the probability-calibration chart: a cyan bar represents actual win rate and an amber vertical marker represents average predicted probability. The legend and values use the plain-language labels **Actual win rate** and **Avg predicted probability**; sample counts explicitly say **graded forecasts**. The calibration chart reuses those same cyan / amber meanings, while violet remains reserved for the distinct actual settled BET win rate. This is display-only: forecast aggregation, calibration, BET qualification and scoring are unchanged.

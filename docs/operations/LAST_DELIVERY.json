@@ -3,58 +3,71 @@
   "project": "NEONSLIP",
   "repository": "https://github.com/n0nam3-bot/Sports",
   "branch": "main",
-  "deliveryId": "2026-12-09-v581-scoreboard-typescript-build-fix",
+  "deliveryId": "2026-12-09-v582-scoreboard-forecast-accuracy-clarity",
   "deliveryDate": "2026-12-09",
-  "baseMainSha": "742f303a38475eb1f8ca109d7736885941e645e8",
-  "applicationRelease": "5.8.1 \u2014 Scoreboard TypeScript build correction (compile-only; engine v5 and playbook v6 unchanged)",
+  "baseMainSha": "065ea634b06bffd489ed0035e6c25a0f461dbff4",
+  "applicationRelease": "5.8.2 — Scoreboard Forecast Accuracy Clarity (engine v5 and playbook v6 unchanged)",
   "changelog": [
-    "Fix Vercel TypeScript failure by explicitly importing the exported MoneylineBetSummary type in scoreboard-view.tsx.",
-    "No runtime or application behaviour changes; preserve the v5.8.1 release marker."
+    "Replace the per-sport dual bars with one cyan actual-win-rate bar and an amber average-predicted-probability marker.",
+    "Rename ambiguous values to “Actual win rate” and “Avg predicted probability”; label sample sizes as graded forecasts and de-emphasize sports with fewer than 10 observations.",
+    "Use the same cyan / amber meanings in the probability-calibration graph; reserve violet for the settled actual BET win rate.",
+    "Bump the application release marker to v5.8.2; no forecast, calibration, Ledger, API, database, selection, staking or engine logic changes."
   ],
   "files": {
     "added": [],
     "updated": [
       "src/components/scoreboard-view.tsx",
+      "src/lib/release.ts",
       "HANDOFF.md",
       "PROJECT_BIBLE.md",
+      "docs/architecture/INVARIANTS.md",
       "docs/quality/TESTING_AND_ACCEPTANCE.md",
+      "docs/decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md",
       "docs/operations/LAST_DELIVERY.json"
     ],
     "deleted": []
   },
   "checks": {
-    "root_cause": "CONFIRMED_FROM_OWNER_VERCEL_LOG_SCOREBOARD_VIEW_USED_MONEYLINEBETSUMMARY_WITHOUT_IMPORT",
-    "source_contract": "PASS_MONEYLINEBETSUMMARY_IS_EXPORTED_BY_SRC_LIB_SCOREBOARD_BETS_AND_INCLUDED_IN_SCOREBOARDC",
-    "targeted_type_contract": "PASS_TSC_STRICT_NOEMIT_ACTUAL_MONEYLINEBETSUMMARY_EXPORT",
-    "scoreboard_view_syntax": "PASS_TYPESCRIPT_TRANSPILEMODULE_ZERO_SYNTAX_DIAGNOSTICS",
-    "full_application_typecheck": "NOT_RUN_LOCAL_DEPENDENCIES_UNAVAILABLE",
-    "full_application_tests": "NOT_RUN_LOCAL_DEPENDENCIES_UNAVAILABLE",
-    "next_build": "NOT_RUN_LOCALLY_DEPENDENCIES_UNAVAILABLE_ORIGINAL_VERCEL_BUILD_FAILED_AT_REPORTED_TYPESCRIPT_ERROR_POST_FIX_BUILD_PENDING",
-    "eslint": "NOT_RUN_LOCAL_DEPENDENCIES_UNAVAILABLE",
-    "database_integration": "NOT_APPLICABLE_NO_RUNTIME_OR_DATABASE_CHANGE",
-    "zip_integrity": "PENDING_FINAL_PACKAGE_VALIDATION",
-    "manifest_paths_match_package": "PENDING_FINAL_PACKAGE_VALIDATION",
-    "github_actions_extraction": "PENDING_OWNER_UPLOAD_AND_ACTIONS_RUN",
-    "vercel_deployment": "ORIGINAL_BUILD_FAILED_AT_COMMIT_742F303_POST_FIX_DEPLOYMENT_PENDING",
-    "live_api_and_phone_acceptance": "PENDING_SUCCESSFUL_POST_FIX_DEPLOYMENT"
+    "current_main_sha": "PASS_CACHE_BUSTED_PUBLIC_COMMIT_MAIN_PATCH_065EA634B06BFFD489ED0035E6C25A0F461DBFF4",
+    "previous_delivery_extraction": "PASS_PUBLIC_MAIN_COMMIT_065EA634_CONTAINS_TYPE_IMPORT_FIX_AND_REMOVES_CONSUMED_UPLOAD_ZIP",
+    "scoreboard_component_syntax": "PASS_TYPESCRIPT_TRANSPILEMODULE_ZERO_DIAGNOSTICS",
+    "release_marker_syntax": "PASS_TYPESCRIPT_TRANSPILEMODULE_ZERO_DIAGNOSTICS",
+    "scoreboard_visual_contract": "PASS_10_OF_10_STATIC_ASSERTIONS",
+    "pregame_snapshot_and_ledger_bet_regression_tests": "PASS_8_OF_8_NODE_TESTS",
+    "full_application_typecheck": "NOT_RUN_PROJECT_DEPENDENCIES_UNAVAILABLE_IN_SANDBOX",
+    "full_test_suite": "NOT_RUN_PROJECT_DEPENDENCIES_UNAVAILABLE_IN_SANDBOX",
+    "next_build": "NOT_RUN_PROJECT_DEPENDENCIES_UNAVAILABLE_IN_SANDBOX",
+    "eslint": "NOT_RUN_PROJECT_DEPENDENCIES_UNAVAILABLE_IN_SANDBOX",
+    "database_integration": "NOT_APPLICABLE_NO_API_OR_DATABASE_CHANGE",
+    "zip_integrity": "PASS_FINAL_ARCHIVE_CRC_AND_SHA256_VERIFIED",
+    "manifest_paths_match_package": "PASS_EXACT_8_REPO_RELATIVE_FILES_NO_WRAPPER_WORKFLOW_OR_UPLOAD_CONTENT",
+    "github_actions_extraction": "PENDING_OWNER_UPLOAD_TO_UPLOADS_INBOX",
+    "vercel_deployment": "PENDING_NEW_APP_CHANGE_EXTRACTION_AND_VERCEL_BUILD; POST_TYPEFIX_BUILD_NOT_YET_CONFIRMED",
+    "live_api_and_phone_acceptance": "PENDING_SUCCESSFUL_VERCEL_DEPLOYMENT_AND_OWNER_PHONE_REVIEW"
   },
   "contentHashAlgorithm": "SHA-256",
   "contentSha256": {
-    "src/components/scoreboard-view.tsx": "36424db3f70f4f460ad9df9ae3d921dacb9ac6f93cf2004081437905e72e3a74",
-    "HANDOFF.md": "1f2a8786395738d6077f281ea2022d6651ecafb9518a97cc41dfb0be5e427dc9",
-    "PROJECT_BIBLE.md": "4a8d9326d71ccb12983117bea16eeefec8eabec287979171e25c0be76c8bf934",
-    "docs/quality/TESTING_AND_ACCEPTANCE.md": "bb8e5a08f4f95e7bdc29a31a53749ef51b40a25b0421a644b2c0f81c815723c4"
+    "src/components/scoreboard-view.tsx": "c635f150c4d8c6e9670446abb1958934d6f36d11e59c7b8882995cc8cf09bd80",
+    "src/lib/release.ts": "7a171bb0034ec149782c73d490cc92749a7c1ece7e62882206db5ea3ae08b6e6",
+    "HANDOFF.md": "408b7e70d18b1c926f059c06059345b9f38d0e70dd69595941542632d810771f",
+    "PROJECT_BIBLE.md": "2ba6d12aa0aca1e1eb9debb31502237c601efcb6b014d70bcded47e89613c185",
+    "docs/architecture/INVARIANTS.md": "4eb9482e13175b0c0a59f2b47088edf6071a2742b1bc1fd56459ffe5d5235aa2",
+    "docs/quality/TESTING_AND_ACCEPTANCE.md": "44ddff8e727185ee285a921718b2ec76f35b9a0f9e1fc1181c9b97cf0552201a",
+    "docs/decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md": "a654cd85e33ce15ccea856b07e62bc4362769980d63a6673b5419daf008e9cb6"
   },
   "nextSessionVerification": [
-    "Confirm the exact main source SHA and compare this package against it.",
     "Confirm the upload-extraction Actions run passes and removes the consumed ZIP from uploads/.",
-    "Confirm Vercel completes both Next.js production compilation and TypeScript checking; inspect any subsequent errors rather than assuming the one-line fix is the only issue.",
-    "After deployment, verify /api/version and /api/health independently, then exercise pregame capture / post-kickoff restore and the Scoreboard Ledger BET aggregate / calibration on phone."
+    "Confirm Vercel completes production compilation and TypeScript checking for v5.8.2; the prior post-type-import build has not yet been verified.",
+    "Verify /api/version reports v5.8.2 and /api/health responds after deployment.",
+    "On phone, check Forecast accuracy by sport uses cyan actual win rate with amber Avg predicted probability marker, and sample counts / under-10 warning remain legible.",
+    "Check Do our percentages mean what they say? uses the exact same cyan / amber meanings and keeps violet exclusive to the actual settled BET win rate."
   ],
   "notes": [
-    "The source base is the full commit SHA for the v5.8.1 upload extraction that Vercel attempted to build.",
-    "The type-only import is erased at runtime and does not change application behaviour, API shape, database queries or betting logic.",
-    "Do not mark v5.8.1 deployed until the post-fix Vercel build succeeds and the deployed release marker is checked.",
-    "No workflow file is included; ordinary ZIP uploads must not contain .github/workflows/."
+    "The sport summary is forecast performance, not betting results or ROI. Its sample size is the number of graded forecasts for the sport.",
+    "The one cyan bar shows s.hitRate; the amber marker shows s.avgP. Both are bounded to the 0–100% track; the marker is omitted if s.avgP is null.",
+    "The calibration section keeps the all-forecast denominator separate from settled positive-unit Ledger moneyline / fight-winner BETs; personal My Bets and leans are still excluded from the public Ledger aggregate.",
+    "No data aggregation, scoring, API, database, engine, prompt, playbook, selection, staking or bet-release behaviour changed.",
+    "The previous public-main commit 065ea634b06bffd489ed0035e6c25a0f461dbff4 includes the compile-only MoneylineBetSummary type import correction; Vercel success after that correction remains unverified.",
+    "No workflow file is included; ordinary ZIP uploads must not contain .github/workflows/ or uploads/."
   ]
 }
