@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The current source tree contains 311 `test()` declarations across 24 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
+- The current source tree contains 321 `test()` declarations across 26 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -105,3 +105,17 @@ Before shipping an update-pipeline change:
 - Scoreboard forecast calibration still counts every graded forecast regardless of betting status. Purple BET calibration bars count only settled W/L moneyline bets with valid saved `modelProb`; amber is stated probability and cyan is forecast actual. Samples under 10 remain explicitly cautionary.
 - Sport summary uses compact rows comparing mean stated probability with actual forecast hit rate and sample size, not the old large per-sport cards.
 - Focused source tests: `tests/pregame-snapshot.test.ts` and `tests/scoreboard-bets.test.ts`; full project tests / typechecks / build / lint and live Neon/Vercel/phone acceptance must be recorded separately.
+
+
+## v5.9.0 Strategy Pipeline Integrity & Agent Activity acceptance
+
+- Injury enrichment selects up to the configured lookup cap at evenly spaced positions across the full slate, not the earliest games only. A successful empty injury response sets `injuriesChecked=true`; failed / absent responses remain unknown. Verify unknown injury games still receive the market-anchored forecast, no MEDIC adjustment, a 1.5pp higher selection EV hurdle and a 25% candidate-trust reduction.
+- Verify spread / total candidate generation requires the real line and both actual side prices. A missing price skips only that market and does not invent `-110` or suppress an independent valid moneyline. Model-priced derivative markets remain explicitly flagged.
+- For total confirmation, verify SHARP price checks do not increment directional `agree`; Standard / Strict minimums remain unchanged and a rejected total explains the missing independent direction signal.
+- Verify sport reviewer backing is recorded only for a valid `KEEP` for that candidate. `TRIM` / `VETO` affect the review and activity counts but do not claim that the reviewer backed the released wager. STRATEGA convergence / CONTRARIAN underdog heuristics remain separately attributed.
+- `/api/agents` should show aggregate activity over the last 50 runs: status, reviewer calls, games/candidates reviewed, explicit candidate backing, keep/trim/veto and released-pick participation. Historical runs without activity should show `not_seen`. W–L and activity must remain distinct. Confirm the activity payload does not expose `ownerId`, workspace identifiers, matchups, picks, odds, prompts or credentials. Public notes must use fixed templates and aggregate counts, never arbitrary LLM commentary or provider exception strings.
+- Confirm an otherwise eligible playbook can be reevaluated by `gradePending()` when there are no pending wagers; new playbook starts at 0-0 and archives the old record. Keep the 20 / 40 sample thresholds, seven-day minimum and stricter-only ladder.
+- Focused tests run in this preparation sandbox: `agent-activity`, `espn-injury-selection`, `review`, `team-model` = 42/42. A PGlite integration test for no-pending reevaluation is added in `playbooks.pipeline.test.ts` but was not run; this environment lacks Drizzle / PGlite / project dependencies. The separate `playbook.test.ts` also could not be executed because its import of `drizzle-orm` cannot resolve in this sandbox. Full suite, app/test typecheck, Next production build and ESLint remain unrun.
+- No database migration is expected: activity is an additive optional field in the existing `runs.council` JSONB. Engine version increments to 6; `PROMPT_VERSION` and playbook version remain 6 to preserve existing histories.
+- Live acceptance after upload: inspect an NBA/NCAAB/NHL mixed slate with more games than the injury cap; verify reports are distributed through the full slate and unknowns carry guardrail note; inspect incomplete spread/total quote; inspect Roster on LLM-enabled and heuristic-only runs; confirm no-pending daily grade path triggers a scheduled playbook review. Validate real ESPN, Actions, Vercel, production DB and phone behaviour separately.
+- Shadow grading for reviewer veto/trim candidates and alternate discipline card comparison is deferred. Activity counts must not be treated as skill or as proof that the model is more accurate.

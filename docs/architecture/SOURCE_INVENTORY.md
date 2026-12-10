@@ -4,7 +4,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## App routes and pages
 
-- `src/app/api/agents/route.ts` — GET roster / playbooks; PATCH reviewer prompt; POST reset / restore (admin-gated).
+- `src/app/api/agents/route.ts` — GET roster / playbooks plus last-50-run aggregate activity; PATCH reviewer prompt; POST reset / restore (admin-gated).
 - `src/app/api/bets/route.ts` — Personal tracker GET / POST / PATCH / DELETE and CSV export.
 - `src/app/api/cron/daily/route.ts` — Protected daily forecasts and grading; fail-closed.
 - `src/app/api/diag/route.ts` — Runtime diagnostics across DB, ESPN, MMA and LLM providers.
@@ -26,7 +26,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Components
 
-- `src/components/agents-view.tsx` — Agent roster, standing, playbook and history UI.
+- `src/components/agents-view.tsx` — Agent roster, playbook history and participation telemetry UI, shown separately from W–L pick credit.
 - `src/components/app-shell.tsx` — Top-level state, tabs, launch / poll / grade flow and view coordination.
 - `src/components/bet-control.tsx` — Personal bet controls.
 - `src/components/forecast-panel.tsx` — `useForecastRows()` loader and compact saved forecast analysis rendered within the matching Tonight's Board card; not a standalone panel.
@@ -49,6 +49,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 ## Domain and infrastructure modules
 
 - `src/lib/agents.ts` — Database-backed reviewer playbook lifecycle, seeding, reset / restore, credit and automatic ladders.
+- `src/lib/agent-activity.ts` — Pure aggregation of privacy-safe per-run agent activity across the most recent run window.
 - `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
 - `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
 - `src/lib/combat.ts` — Shared fighter-strength helper.
@@ -82,11 +83,13 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The current inventory contains 24 test files and 311 `test()` declarations. Tests must be kept aligned with behaviour and source paths.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The current inventory contains 26 test files and 321 `test()` declarations. Tests must be kept aligned with behaviour and source paths.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
 - `tests/edge.test.ts`
+- `tests/agent-activity.test.ts` — participation aggregation is separate from W–L; pre-telemetry runs are not misreported as inactive; public notes exclude arbitrary reviewer / provider text.
+- `tests/espn-injury-selection.test.ts` — bounded injury lookups are evenly sampled across the full slate.
 - `tests/espn-parse.test.ts`
 - `tests/fake-espn.ts`
 - `tests/forecast.test.ts` — forecast scoring, exact/fair moneyline conversion, and moneyline snapshot display rules.

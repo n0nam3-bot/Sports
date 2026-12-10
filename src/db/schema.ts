@@ -11,6 +11,7 @@ import {
 import { sql } from "drizzle-orm";
 import type { PlaybookParams } from "../lib/playbook";
 import type { OddsInfo } from "../lib/espn";
+import type { AgentRunActivity } from "../lib/agent-activity";
 
 export type AgentLayer = "scout" | "analyst" | "council";
 
@@ -47,6 +48,8 @@ export interface CouncilDecision {
   noPlay?: boolean;
   /** v5.1: positive-edge candidates below the bar, published with no suggested stake */
   leans?: number;
+  /** v5.9: aggregate-only participation telemetry for the shared agent roster. */
+  agentActivity?: AgentRunActivity[];
   /** v5.1: where the slate went — makes "why so few picks?" answerable at a glance */
   funnel?: {
     games: number;

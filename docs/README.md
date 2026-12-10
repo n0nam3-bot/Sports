@@ -9,6 +9,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`architecture/SYSTEM_OVERVIEW.md`](architecture/SYSTEM_OVERVIEW.md) — runtime, request path and data flow.
 - [`architecture/INVARIANTS.md`](architecture/INVARIANTS.md) — non-negotiable product, engine, ledger, security, schema and delivery rules.
 - [`architecture/SOURCE_INVENTORY.md`](architecture/SOURCE_INVENTORY.md) — route / component / library / test navigation.
+- [`architecture/AGENT_ACTIVITY.md`](architecture/AGENT_ACTIVITY.md) — agent role / run status telemetry, privacy boundaries and the distinction between participation and graded pick credit.
 
 ## Operations
 - [`operations/OWNER_GUIDE.md`](operations/OWNER_GUIDE.md) — phone-only one-time setup and routine ZIP upload steps.
@@ -22,6 +23,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/003-date-grouped-ledger-and-log-references.md`](decisions/003-date-grouped-ledger-and-log-references.md) — group runs by date without merging records; explain carried Log references.
 - [`decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md`](decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md) — preserve full pregame markets, use a single-open Ledger date accordion, and show forecast confidence / hit rate by sport.
 - [`decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md`](decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md) — capture sportsbook and combat markets from both interactive and daily ingestion, and distinguish forecast calibration from actual settled Ledger BET performance.
+- [`decisions/006-strategy-pipeline-integrity-and-agent-activity.md`](decisions/006-strategy-pipeline-integrity-and-agent-activity.md) — v5.9.0 safeguards for injury coverage, posted prices, independent confirmation, reviewer attribution and activity telemetry.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

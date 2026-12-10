@@ -215,3 +215,34 @@ test("the same pick graded WITHOUT a playbook change credits the live record —
   assert.ok(Math.abs(nba.expWins - 110 / 210) < 1e-4, `expWins ${nba.expWins}`);
   assert.ok(Math.abs(nba.expVar - (110 / 210) * (100 / 210)) < 1e-4);
 });
+
+test("gradePending reevaluates eligible playbooks even when there are no pending wagers", async () => {
+  const previousAuto = process.env.PLAYBOOK_AUTO;
+  delete process.env.PLAYBOOK_AUTO;
+  try {
+    await db.delete(predictions);
+    const quant0 = await rowOf("QUANT");
+    assert.equal(await resetAgentPlaybook(quant0), true, "start from a clean QUANT playbook");
+    const quant1 = await rowOf("QUANT");
+    await db.update(agents).set({
+      wins: 10,
+      losses: 30,
+      pushes: 0,
+      voids: 0,
+      expWins: 22,
+      expVar: 10.56,
+      playbookStartedAt: new Date(Date.now() - 10 * 86_400_000),
+    }).where(house("QUANT"));
+
+    const result = await gradePending();
+    assert.equal(result.graded, 0, "there were no wagers to grade");
+    assert.ok(result.playbooks?.some((change) => change.codename === "QUANT"), "the scheduled playbook review still ran");
+    const quant2 = await rowOf("QUANT");
+    assert.equal(quant2.playbookNo, quant1.playbookNo + 1);
+    assert.equal(quant2.ladderStep, 1);
+    assert.deepEqual([quant2.wins, quant2.losses, quant2.pushes, quant2.voids], [0, 0, 0, 0], "the new playbook starts with a clean record");
+  } finally {
+    if (previousAuto === undefined) delete process.env.PLAYBOOK_AUTO;
+    else process.env.PLAYBOOK_AUTO = previousAuto;
+  }
+});

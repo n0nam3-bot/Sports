@@ -200,12 +200,12 @@ export const AGENT_DEFS: AgentDef[] = [
   mk({
     id: "scout-medic", codename: "MEDIC", layer: "scout", sortOrder: 2, kind: "deterministic", ladder: medicLadder,
     title: "Injury & Availability Scout",
-    job: "Prices confirmed absences, weighting players who lead their team and ignoring bench names. Refuses to judge a game whose injury report was never fetched.",
+    job: "Prices confirmed absences when a report is available. An unavailable report produces no MEDIC signal; the game can still be analysed with an extra EV hurdle and reduced trust.",
     render: (step, p) =>
       [
         DET_HEAD("MEDIC — availability."),
         "JOB: price the injuries ESPN lists. Out (also inactive or injured reserve) counts 1.0, Doubtful 0.7, Questionable / day-to-day / game-time 0.3; a team leader counts fully, anyone else 0.45; each team's total is capped at the weight of three full outs, then converted to margin with a per-sport value. Only 25% of the effect is kept, because public injuries are already in the line.",
-        "HARD RULE: if the game's injury report could not be fetched, the game is passed. \"No injuries listed\" and \"we never looked\" are different facts, and the market always knows.",
+        "HARD RULE: if the report could not be fetched, never infer that the team is healthy. Make no MEDIC adjustment and do not back a candidate. The game may still be analysed from verified market/rest/projection data; selection adds a 1.5 percentage-point EV hurdle and cuts team-candidate trust by 25%. A fetched empty report is distinct from a report that was never obtained.",
         `BACKS A PICK when the net injury effect favours it by at least ${pc(p.tilt ?? BUILT_IN.tilt)} of one standard deviation of the margin (for an under: when absences lower expected scoring by that much of the total's σ)${(p.tilt ?? BUILT_IN.tilt) > BUILT_IN.tilt ? ` (built-in ${pc(BUILT_IN.tilt)})` : ""}.`,
         "MEASURED BY: only the picks it backed, graded win/loss at the price taken, against the break-even odds of those prices.",
         rung(medicLadder, step),

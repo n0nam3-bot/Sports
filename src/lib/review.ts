@@ -106,6 +106,9 @@ export function applyReviews(cands: Candidate[], reviews: SourcedReview[]): Appl
       vetoWanted.push({ c, reason: `${source}: ${review.reason}` });
       continue;
     }
+    if (review.verdict === "keep") {
+      c.reviewBackers = [...new Set([...(c.reviewBackers ?? []), source])];
+    }
     delta.set(c.id, (delta.get(c.id) ?? 0) + review.deltaProb);
     const list = notes.get(c.id) ?? [];
     list.push(`${source} ${review.deltaProb >= 0 ? "+" : ""}${(review.deltaProb * 100).toFixed(1)}pt: ${review.reason}`);
@@ -201,12 +204,19 @@ export interface ReviewJob {
   cands: Candidate[];
 }
 
+export type ReviewExecutionStatus = "active" | "no_candidates" | "not_configured" | "budget_skipped" | "failed";
+
 export interface ReviewLog {
   agentId: string;
   ok: boolean;
+  status: ReviewExecutionStatus;
   note: string;
   ms: number;
   reviews: number;
+  candidatesReviewed: number;
+  keeps: number;
+  trims: number;
+  vetoes: number;
 }
 
 export async function collectReviews(opts: {
@@ -220,12 +230,12 @@ export async function collectReviews(opts: {
   const results = await Promise.all(
     opts.jobs.map(async (job): Promise<{ reviews: SourcedReview[]; log: ReviewLog }> => {
       const started = Date.now();
-      const base = { agentId: job.agentId, ms: 0, reviews: 0 };
-      if (!job.cands.length) return { reviews: [], log: { ...base, ok: true, note: "nothing to review" } };
+      const base = { agentId: job.agentId, ms: 0, reviews: 0, candidatesReviewed: job.cands.length, keeps: 0, trims: 0, vetoes: 0 };
+      if (!job.cands.length) return { reviews: [], log: { ...base, ok: true, status: "no_candidates", note: "no eligible candidates" } };
       const target = targetFor(job.agentId, opts.keys, opts.enabled);
-      if (!target) return { reviews: [], log: { ...base, ok: false, note: "no model configured" } };
+      if (!target) return { reviews: [], log: { ...base, ok: false, status: "not_configured", note: "no model configured" } };
       const remaining = deadline - Date.now();
-      if (remaining < 3000) return { reviews: [], log: { ...base, ok: false, note: "out of time budget" } };
+      if (remaining < 3000) return { reviews: [], log: { ...base, ok: false, status: "budget_skipped", note: "out of time budget" } };
       const system = `${job.prompt}\n${REVIEW_RULES}`;
       const user = `Candidates to review:\n${digestFor(job.cands)}`;
       try {
@@ -241,15 +251,20 @@ export async function collectReviews(opts: {
           log: {
             agentId: job.agentId,
             ok: raw != null,
+            status: raw != null ? "active" : "failed",
             note: raw == null ? "model returned nothing usable" : notes || `${parsed.length} review(s)`,
             ms: Date.now() - started,
             reviews: parsed.length,
+            candidatesReviewed: job.cands.length,
+            keeps: parsed.filter((r) => r.verdict === "keep").length,
+            trims: parsed.filter((r) => r.verdict === "trim").length,
+            vetoes: parsed.filter((r) => r.verdict === "veto").length,
           },
         };
       } catch (e) {
         return {
           reviews: [],
-          log: { ...base, ok: false, note: e instanceof Error ? e.message.slice(0, 120) : "review failed", ms: Date.now() - started },
+          log: { ...base, ok: false, status: "failed", note: e instanceof Error ? e.message.slice(0, 120) : "review failed", ms: Date.now() - started },
         };
       }
     }),

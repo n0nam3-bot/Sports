@@ -738,6 +738,20 @@ export function parseInjuries(data: any): InjuryInfo[] {
 
 // ---------- slate ----------
 
+/**
+ * Select a deterministic, evenly spaced sample so the injury lookup cap does not
+ * systematically favor the earliest games on a large slate. The input order is
+ * preserved and the endpoints are included whenever max > 1.
+ */
+export function selectSpreadTargets<T>(items: T[], max: number): T[] {
+  if (max <= 0 || items.length === 0) return [];
+  if (items.length <= max) return [...items];
+  if (max === 1) return [items[Math.floor((items.length - 1) / 2)]];
+  const picked = new Set<number>();
+  for (let i = 0; i < max; i++) picked.add(Math.round((i * (items.length - 1)) / (max - 1)));
+  return [...picked].sort((a, b) => a - b).map((index) => items[index]);
+}
+
 export async function mapLimit<T, R>(
   items: T[],
   limit: number,
@@ -829,16 +843,17 @@ export async function getSlateDetailed(
 
   // ---- Stage 3 (optional): injuries, budget-aware ----
   if (withInjuries) {
-    const targets = games
+    const eligibleTargets = games
       .filter((g) => g.status === "pre" && !COMBAT_SPORTS.has(g.sport))
-      .sort((a, b) => new Date(a.startTime || 0).getTime() - new Date(b.startTime || 0).getTime())
-      .slice(0, maxInjury);
-    let done = 0;
+      .sort((a, b) => new Date(a.startTime || 0).getTime() - new Date(b.startTime || 0).getTime());
+    const targets = selectSpreadTargets(eligibleTargets, maxInjury);
+    let fetched = 0;
     if (targets.length && left() > 2000) {
       await mapLimit(targets, 8, async (g) => {
         if (left() < 1200) return g; // stop enriching, keep what we have
         const sum = await summary(g.sport, g.eventId);
         if (sum) {
+          fetched++;
           g.injuries = parseInjuries(sum);
           g.context.injuriesChecked = true;
           g.context.predictor = parsePredictor(sum);
@@ -857,12 +872,14 @@ export async function getSlateDetailed(
               : "starting lineups pending";
           if (!g.context.notes.includes(note)) g.context.notes.unshift(note);
         }
-        done++;
         return g;
       });
     }
-    if (done < targets.length) {
-      degraded.push(`injury reports partial (${done}/${targets.length})`);
+    if (eligibleTargets.length > targets.length) {
+      degraded.push(`${eligibleTargets.length - targets.length} injury reports not requested (evenly distributed ${targets.length}/${eligibleTargets.length} coverage cap)`);
+    }
+    if (fetched < targets.length) {
+      degraded.push(`injury reports fetched for ${fetched}/${targets.length} selected games; the rest remain unknown`);
     }
   }
 

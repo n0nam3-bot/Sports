@@ -78,7 +78,7 @@ src/
   components/       client UI, application shell, views and shared types
   db/               Drizzle schema and lazy DB connection proxy
   lib/              pricing, selection, models, pipeline, agents, forecasts,
-                    ledger, grading, schema bootstrap, provider routing, release
+                    ledger, grading, agent activity, schema bootstrap, provider routing, release
 ```
 
 ## Repository hygiene
@@ -88,9 +88,9 @@ The 23 historical one-shot `patch_*.py` / `fix_*.py` / `rewrite_scope.js` root f
 ## Data-flow ownership
 
 - `src/app/api/*` owns HTTP method validation, request parsing, authorization gates and response shaping.
-- `src/lib/engine.ts` orchestrates slate → candidate generation → bounded review → selection → persistence / forecast storage.
+- `src/lib/engine.ts` orchestrates slate → candidate generation → bounded review → selection → persistence / forecast storage; it records aggregate agent participation in the existing `runs.council` JSONB. Injury sampling is in `espn.ts`; sportsbook market validity and unknown-injury model adjustments are in `team-model.ts` / `selection.ts`.
 - `src/lib/team-model.ts`, `mma-model.ts`, `mma-picks.ts`, `edge.ts`, `selection.ts` own the core pricing and selection logic.
-- `src/lib/agents.ts`, `playbook.ts`, `roster.ts`, `health.ts` own reviewer playbooks, records, gating and ladder behaviour.
+- `src/lib/agents.ts`, `playbook.ts`, `roster.ts`, `health.ts` own reviewer playbooks, records, gating and ladder behaviour. `src/lib/agent-activity.ts` aggregates safe per-run participation; `/api/agents` exposes last-50-run aggregates to `agents-view.tsx` without exposing picks, matchups or workspace identifiers.
 - `src/lib/grading.ts`, `daily.ts`, `forecast.ts`, `ledger-export.ts`, `bets.ts` own grading, forecasts, daily jobs and user tracking.
 - `src/lib/schema.ts` bootstraps raw additive SQL; `src/db/schema.ts` mirrors the Drizzle model. `src/lib/pregame-snapshot-store.ts` is the shared pregame snapshot writer called by both `/api/slate` and `src/lib/daily.ts`; `src/lib/pregame-snapshot.ts` merges populated sportsbook fields without erasing known values and preserves the separate combat projection inside the existing JSONB payload. `src/lib/pregame-odds.ts` remains responsible for safe pregame/saved/legacy quote selection. `src/lib/scoreboard-bets.ts` independently aggregates settled, positive-stake public Ledger moneyline/fight-winner rows; it never reads personal My Bets.
 - `src/components/app-shell.tsx` coordinates UI state and top-level views; individual `*-view.tsx` modules own their screens.

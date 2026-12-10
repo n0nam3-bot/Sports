@@ -39,6 +39,8 @@ export interface Candidate {
   trust: number;
   /** agents whose analysis supported the pick */
   signals: string[];
+  /** reviewers that explicitly returned a valid KEEP for this candidate */
+  reviewBackers?: string[];
   /**
    * How many INDEPENDENT directional signals back the pick (rest, injuries,
    * ESPN's own projection...). One noisy signal is not a reason to bet.

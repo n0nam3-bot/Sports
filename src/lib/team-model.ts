@@ -176,8 +176,10 @@ function predictorPts(g: GameInfo, sigma: number, pMlHome: number | null): numbe
 // ---------------------------------------------------------------------------
 
 export interface MarketView {
-  /** false when the spread prices are incomplete, so the spread market must be skipped */
+  /** false unless both sportsbook spread-side prices are explicitly posted */
   spreadPriced: boolean;
+  /** false unless both sportsbook total-side prices are explicitly posted */
+  totalPriced: boolean;
   pMlHome: number | null;
   /** probability the HOME side covers its posted spread */
   pSpreadHome: number | null;
@@ -189,7 +191,8 @@ export interface MarketView {
 export function marketView(g: GameInfo): MarketView {
   const o = g.odds;
   const view: MarketView = {
-    spreadPriced: true,
+    spreadPriced: false,
+    totalPriced: false,
     pMlHome: null,
     pSpreadHome: null,
     pOver: null,
@@ -205,25 +208,17 @@ export function marketView(g: GameInfo): MarketView {
     if (t < 1.0 || t > 1.15) problems.push(`moneylines imply ${(t * 100).toFixed(0)}%`);
     else view.pMlHome = devigTwoWay(o.homeML, o.awayML)[0];
   }
-  if (o.homeSpread != null) {
-    if ((o.homeSpreadOdds == null) !== (o.awaySpreadOdds == null)) {
-      // exactly one side priced: a de-vig against an assumed -110 would be meaningless, so
-      // skip just the spread market (the moneyline and total are unaffected)
-      view.spreadPriced = false;
-    } else {
-      const ho = o.homeSpreadOdds ?? -110;
-      const ao = o.awaySpreadOdds ?? -110;
-      const t = book(ho, ao);
-      if (t < 1.0 || t > 1.15) problems.push(`spread prices imply ${(t * 100).toFixed(0)}%`);
-      else view.pSpreadHome = devigTwoWay(ho, ao)[0];
-    }
+  if (o.homeSpread != null && o.homeSpreadOdds != null && o.awaySpreadOdds != null) {
+    view.spreadPriced = true;
+    const t = book(o.homeSpreadOdds, o.awaySpreadOdds);
+    if (t < 1.0 || t > 1.15) problems.push(`spread prices imply ${(t * 100).toFixed(0)}%`);
+    else view.pSpreadHome = devigTwoWay(o.homeSpreadOdds, o.awaySpreadOdds)[0];
   }
-  if (o.overUnder != null) {
-    const ov = o.overOdds ?? -110;
-    const un = o.underOdds ?? -110;
-    const t = book(ov, un);
+  if (o.overUnder != null && o.overOdds != null && o.underOdds != null) {
+    view.totalPriced = true;
+    const t = book(o.overOdds, o.underOdds);
     if (t < 1.0 || t > 1.15) problems.push(`total prices imply ${(t * 100).toFixed(0)}%`);
-    else view.pOver = devigTwoWay(ov, un)[0];
+    else view.pOver = devigTwoWay(o.overOdds, o.underOdds)[0];
   }
   // Spread and moneyline must agree on who the favourite is. (Skipped for a near coin-flip
   // moneyline, where books can legitimately hang the -1.5 on either side.)
@@ -281,6 +276,8 @@ export interface GameIntel {
   dm: number;
   /** total shift */
   dt: number;
+  /** true when ESPN did not return this game's injury report; no MEDIC effect is inferred */
+  injuryDataMissing: boolean;
   market: MarketView;
   summary: string;
 }
@@ -298,18 +295,19 @@ export function readGame(g: GameInfo): GameIntel {
     predAdj: 0,
     dm: 0,
     dt: 0,
+    injuryDataMissing: g.context.injuriesChecked !== true,
     market,
     summary: `${g.matchup}: passed — ${reason}`,
   });
   if (!P) return empty("unsupported sport");
   if (!g.odds) return empty("no posted lines");
   if (!market.sharpOk) return empty(`suspect odds data (${market.sharpNote})`);
-  if (!g.context.injuriesChecked)
-    return empty("injury report not fetched — can't tell what the market already knows");
 
+  const injuryDataMissing = g.context.injuriesChecked !== true;
   const rest = restPts(g);
-  const injH = injuryPts(g, g.home.abbr);
-  const injA = injuryPts(g, g.away.abbr);
+  // Never interpret an unavailable report as an empty, fully healthy roster.
+  const injH = injuryDataMissing ? { pts: 0, outs: 0, stars: [] } : injuryPts(g, g.home.abbr);
+  const injA = injuryDataMissing ? { pts: 0, outs: 0, stars: [] } : injuryPts(g, g.away.abbr);
   const restAdj = rest.pts * SHRINK.rest;
   const injAdj = (injA.pts - injH.pts) * SHRINK.injury;
   const predAdj = predictorPts(g, P.sigmaMargin, market.pMlHome);
@@ -333,8 +331,9 @@ export function readGame(g: GameInfo): GameIntel {
     predAdj,
     dm,
     dt,
+    injuryDataMissing,
     market,
-    summary: `${g.matchup}: net ${signed(dm)} for ${g.home.abbr}${bits.length ? ` — ${bits.join("; ")}` : " — no situational edge"}`,
+    summary: `${g.matchup}: net ${signed(dm)} for ${g.home.abbr}${bits.length ? ` — ${bits.join("; ")}` : " — no situational edge"}${injuryDataMissing ? " — injury report unavailable; no MEDIC adjustment" : ""}`,
   };
 }
 
@@ -410,8 +409,6 @@ function supporters(intel: GameIntel, homePick: boolean, sigma: number, knobs: K
   return out;
 }
 
-const expertOf = (sport: string): string => `${sport.toUpperCase()}_EXPERT`;
-
 /** SHARP backs a pick when the book charges little vig on that side. */
 function priceQuality(price: number, fairSide: number | null, knobs: Knobs = DEFAULT_KNOBS): boolean {
   return fairSide != null && impliedProb(price) - fairSide <= knobs.maxVig;
@@ -427,6 +424,7 @@ export interface TeamEval {
 const halfRound = (x: number): number => Math.round(x * 2) / 2;
 const adjTxt = (intel: GameIntel): string => {
   const parts: string[] = [];
+  if (intel.injuryDataMissing) parts.push("injury report unavailable (no MEDIC adjustment)");
   if (intel.restAdj) parts.push(`rest ${signed(intel.restAdj)}`);
   if (intel.injAdj) parts.push(`injuries ${signed(intel.injAdj)}`);
   if (intel.predAdj) parts.push(`ESPN ${signed(intel.predAdj)}`);
@@ -437,7 +435,7 @@ const adjTxt = (intel: GameIntel): string => {
  * Our win probability for the side we favour — a PREDICTION, not a bet (see forecast.ts).
  * It is the number the moneyline candidate is built from, taken straight from the scout: before any LLM
  * review, discipline or card selection, so it does not depend on who ran the slate or how.
- * Null when the game could not be read (no lines, suspect data, injury report not fetched) or has no posted
+ * Null when the game could not be read (no lines or suspect data) or has no posted
  * moneyline — with no moneyline there is no market probability to anchor to.
  */
 export function forecastTeam(g: GameInfo, intel: GameIntel): GameForecast | null {
@@ -455,9 +453,6 @@ export function forecastTeam(g: GameInfo, intel: GameIntel): GameForecast | null
     pick: home ? g.home.name : g.away.name,
     pModel: home ? pHome : 1 - pHome,
     pMarket: home ? pMktHome : 1 - pMktHome,
-    homeML: g.odds?.homeML ?? null,
-    awayML: g.odds?.awayML ?? null,
-    oddsProvider: g.odds?.homeML != null && g.odds?.awayML != null ? g.odds.provider : null,
     note: adjTxt(intel),
   };
 }
@@ -473,7 +468,6 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
     return { cands, intel, skipped };
   }
   const sport = g.sport;
-  const expert = expertOf(sport);
 
   // ---------------- spread ----------------
   if (o.homeSpread != null && !intel.market.spreadPriced) {
@@ -485,7 +479,7 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
     const pushP = spreadPush(Math.abs(line), sport);
     const sides = (["home", "away"] as const).map((side) => {
       const cover = side === "home" ? pc : 1 - pc;
-      const price = (side === "home" ? o.homeSpreadOdds : o.awaySpreadOdds) ?? -110;
+      const price = side === "home" ? o.homeSpreadOdds! : o.awaySpreadOdds!;
       const pWin = cover * (1 - pushP);
       const mp = side === "home" ? intel.market.pSpreadHome : intel.market.pSpreadHome == null ? null : 1 - intel.market.pSpreadHome;
       return { side, price, pWin, mp, ev: evPerUnit(pWin, price, pushP) };
@@ -505,7 +499,7 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
         priceSource: "book", trust: 1,
         thesis: `Book prices ${team.abbr} ${fmtLine(Number(myLine.toFixed(1)))} at ${fmtOdds(best.price)}${best.mp != null ? ` (${pct(best.mp)} to cover with the vig removed)` : ""}. Adjustments: ${adjTxt(intel)} → ${pct(best.pWin)} model.`,
         grade: { side: best.side, line: myLine },
-        signals: [...sup, ...sharp, expert], agree: sup.length,
+        signals: [...sup, ...sharp], agree: sup.length,
       }),
     );
   }
@@ -542,7 +536,7 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
             priceSource: "book", trust: 1,
             thesis: `Book prices ${team.abbr} at ${fmtOdds(best.price)} (${pct(best.mp)} with the vig removed). Adjustments: ${adjTxt(intel)} → ${pct(best.pWin)} model.`,
             grade: { side: best.side, line: null },
-            signals: [...sup, ...sharp, expert], agree: sup.length,
+            signals: [...sup, ...sharp], agree: sup.length,
           }),
         );
       }
@@ -550,13 +544,16 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
   }
 
   // ---------------- game total ----------------
-  if (o.overUnder != null && allowsCandidate(filter, "total")) {
+  if (o.overUnder != null && !intel.market.totalPriced) {
+    skipped.push(`${g.matchup}: total skipped — both sportsbook over/under prices are required`);
+  }
+  if (o.overUnder != null && intel.market.totalPriced && allowsCandidate(filter, "total")) {
     const line = o.overUnder;
     const pushP = totalPush(line, sport);
     const pOverCond = shiftProb(intel.market.pOver ?? 0.5, intel.dt, P.sigmaTotal);
     const sides = (["over", "under"] as const).map((side) => {
       const c = side === "over" ? pOverCond : 1 - pOverCond;
-      const price = (side === "over" ? o.overOdds : o.underOdds) ?? -110;
+      const price = side === "over" ? o.overOdds! : o.underOdds!;
       const pWin = c * (1 - pushP);
       const mp = intel.market.pOver == null ? null : side === "over" ? intel.market.pOver : 1 - intel.market.pOver;
       return { side, price, pWin, mp, ev: evPerUnit(pWin, price, pushP) };
@@ -575,13 +572,16 @@ export function evaluateTeamGame(g: GameInfo, filter: MarketFilter, nextId: () =
         priceSource: "book", trust: 1,
         thesis: `Book total ${line} at ${fmtOdds(best.price)}${best.mp != null ? ` (${pct(best.mp)} with the vig removed)` : ""}. Scoring adjustments: ${intel.dt ? signed(intel.dt) + " from missing scorers" : "none that the market hasn't priced"} → ${pct(best.pWin)} model. Raw league-average mean-reversion is deliberately not used.`,
         grade: { side: best.side, line },
-        signals: [...medic, ...sharp, expert], agree: medic.length,
+        signals: [...medic, ...sharp], agree: medic.length,
       }),
     );
   }
 
   // ---------------- derived markets (explicit opt-in only) ----------------
   derivedCandidates(g, filter, nextId, intel, cands, knobs);
+  if (intel.injuryDataMissing) {
+    for (const candidate of cands) candidate.trust *= 0.75;
+  }
 
   return { cands, intel, skipped };
 }
@@ -634,7 +634,6 @@ function derivedCandidates(
   const P = PARAMS[g.sport];
   const o = g.odds;
   if (!P || !o) return;
-  const expert = expertOf(g.sport);
   const matchup = g.matchup;
 
   // ---- team totals ----
@@ -655,7 +654,7 @@ function derivedCandidates(
           pWin: p, stdPrice: -110,
           grade: { side: over ? "team_over" : "team_under", line: tt, teamAbbr: team.abbr },
           thesis: `${team.abbr} team total ${tt} (${o.teamTotalsDerived ? "derived from spread + total" : "posted"}). Adjustments: ${adjTxt(intel)} → ${pct(p)} ${over ? "over" : "under"}.`,
-          signals: [...sup, expert], agree: sup.length,
+          signals: [...sup], agree: sup.length,
           playRule: over ? `Over only if your book's number is ${tt} or lower.` : `Under only if your book's number is ${tt} or higher.`,
         }),
       );
@@ -682,7 +681,7 @@ function derivedCandidates(
         pWin: p, stdPrice,
         grade: { side: over ? "over" : "under", line, segment },
         thesis: `${label} number ≈ ${line} (${(share * 100).toFixed(1)}% of the ${o.overUnder} game total). ${pct(p)} ${over ? "over" : "under"} after ${adjTxt(intel)}.`,
-        signals: [expert], agree: 0,
+        signals: [], agree: 0,
         playRule: over ? `Over only if your book's number is ${line} or lower.` : `Under only if your book's number is ${line} or higher.`,
       }),
     );
@@ -705,7 +704,7 @@ function derivedCandidates(
           pWin: p, stdPrice: -110,
           grade: { side: home ? "home" : "away", line, segment: "1H" },
           thesis: `1st-half spread ≈ ${fmtLine(halfSpread)} for ${g.home.abbr}. ${pct(p)} for ${team.abbr} after ${adjTxt(intel)}.`,
-          signals: [...sup, expert], agree: sup.length,
+          signals: [...sup], agree: sup.length,
           playRule: `Only if your book's number is ${fmtLine(line)} or better.`,
         }),
       );
@@ -784,7 +783,7 @@ function propCandidates(
             priceSource: "model", trust: DERIVED_TRUST,
             thesis: `${L.athlete} (${L.teamAbbr}) scores ${L.perGame}/game; ${favMargin > 0 ? "favourite" : "underdog"} script → ${pct(p)}, fair ${fmtOdds(fair)}. MODEL PRICE — shop it: never pay worse than ${fmtOdds(minOdds)}.`,
             grade: { side: "team_over", line: 0.5, player: L.athlete, stat: "ANY_TD", teamAbbr: L.teamAbbr },
-            signals: ["PROPS", expertOf(g.sport)], agree: 0, minOdds,
+            signals: ["PROPS"], agree: 0, minOdds,
           }),
         );
       } else {
@@ -800,7 +799,7 @@ function propCandidates(
             pWin: p, stdPrice: -115,
             grade: { side: over ? "team_over" : "team_under", line: lineTd, player: L.athlete, stat: "PASS_TD", teamAbbr: L.teamAbbr },
             thesis: `${L.athlete} averages ${L.perGame} passing TD/game → ${lambda.toFixed(2)} expected here; ${pct(p)} ${over ? "over" : "under"} ${lineTd}.`,
-            signals: ["PROPS", expertOf(g.sport)], agree: 0,
+            signals: ["PROPS"], agree: 0,
             playRule: over ? `Over only if your book's number is ${lineTd} or lower.` : `Under only if your book's number is ${lineTd} or higher.`,
           }),
         );
@@ -827,7 +826,11 @@ function propCandidates(
     const p = over ? pOver : 1 - pOver;
     if (p < 0.58) continue;
     const line = Math.max(0.5, Math.floor(L.perGame * M.skew) + 0.5);
-    if (L.stat === "PTS" || L.stat === "REB" || L.stat === "AST") sup.push("MEDIC");
+    if (
+      g.context.injuriesChecked === true &&
+      (L.stat === "PTS" || L.stat === "REB" || L.stat === "AST") &&
+      g.injuries.some((inj) => inj.team === L.teamAbbr && /out|inactive|injured reserve|doubt/i.test(inj.status))
+    ) sup.push("MEDIC");
     out.push(
       modelPriced(g, nextId, "player_prop", {
         pick: `${L.athlete} ${over ? "over" : "under"} ${line} ${M.label}`,
@@ -835,7 +838,7 @@ function propCandidates(
         pWin: p, stdPrice: -110,
         grade: { side: over ? "team_over" : "team_under", line, player: L.athlete, stat: L.stat, teamAbbr: L.teamAbbr },
         thesis: `${L.athlete} (${L.teamAbbr}${L.position ? `, ${L.position}` : ""}) averages ${L.perGame} ${M.label}; median ≈ ${line}. Game script as ${favMargin > 0 ? "a favourite" : "an underdog"} moves it ${signed(adj, 1)} → ${pct(p)} ${over ? "over" : "under"}.`,
-        signals: ["PROPS", ...sup, expertOf(g.sport)], agree: sup.length ? 1 : 0,
+        signals: ["PROPS", ...sup], agree: sup.length ? 1 : 0,
         playRule: over ? `Over only if your book's number is ${line} or lower.` : `Under only if your book's number is ${line} or higher.`,
       }),
     );

@@ -12,6 +12,8 @@ import {
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { ensureAgentsSeeded, reviewPlaybooks, settleAgentRatings, type GradedForRating, type PlaybookChange } from "./agents";
 import { clusterFor, fmtOdds, pct, type Candidate } from "./candidate";
+import { safeReviewerActivityNote, type AgentActivityRole, type AgentRunActivity, type AgentActivityStatus } from "./agent-activity";
+import { DEF_BY_ID } from "./roster";
 import { DISCIPLINES, disciplineOf, type Discipline } from "./discipline";
 import {
   getFinals,
@@ -34,7 +36,7 @@ import { buildFilter, COMBAT_CATEGORIES, type MarketFilter } from "./markets";
 import type { GameForecast } from "./forecast";
 import { evaluateBout, forecastBout } from "./mma-picks";
 import { HOUSE } from "./owner";
-import { applyReviews, collectReviews, type ReviewJob, type SourcedReview } from "./review";
+import { applyReviews, collectReviews, type ReviewJob, type ReviewLog, type SourcedReview } from "./review";
 import { ensureSchema } from "./schema";
 import { MAX_UNITS_BOOK, MAX_UNITS_MODEL, nearMisses, selectCard, sizeOf } from "./selection";
 import { evaluateTeamGame, forecastTeam, type GameIntel } from "./team-model";
@@ -42,8 +44,8 @@ import { backersOf, capFor, DEFAULT_KNOBS, knobsFrom, type Knobs } from "./playb
 
 export const revalidate = 0;
 
-/** Marks rows written by this engine. Rows from before the rewrite carry 4. */
-export const ENGINE_VERSION = 5;
+/** Marks the market-anchored strategy pipeline revision. Pre-remediation market-anchored rows carry 5; legacy rows carry 4. */
+export const ENGINE_VERSION = 6;
 
 // ---------------------------------------------------------------------------
 // slate cache (hot path shared by UI + pipeline)
@@ -220,8 +222,8 @@ function summariseIntel(intels: { g: GameInfo; intel: GameIntel }[]): {
       if (g.context.predictor) withProjection++;
       if (Math.abs(intel.restAdj) > 0) restSpots++;
       if (Math.abs(intel.injAdj) > 0) injurySpots++;
+      if (intel.injuryDataMissing) unchecked++;
     } else if (intel.reason) {
-      if (/injury report/.test(intel.reason)) unchecked++;
       const k = intel.reason.replace(/\s*\(.*\)$/, "");
       rejected.set(k, (rejected.get(k) ?? 0) + 1);
     }
@@ -259,8 +261,8 @@ export async function runPipeline(
       mood: "info",
     });
 
-    // Every upcoming game needs its own injury report fetched. The old cap of 26 meant that on
-    // a big multi-sport slate the later games were silently passed on for lack of a report.
+    // Injury lookups are sampled across the full slate instead of favoring earliest start times.
+    // Games outside the bounded sample remain analyzable but carry explicit missing-injury safeguards.
     const { games, degraded } = await cachedSlate(run.slateDate, run.sports, {
       budgetMs: 16_000,
       maxInjuryLookups: 60,
@@ -301,7 +303,18 @@ export async function runPipeline(
       await trace(runId, { layer: "system", agent: "KERNEL", message: "No upcoming games on this slate. Standing down.", mood: "warn" });
       await finishRun(
         runId, ownerId, run.slateDate,
-        { headline: "No active slate", memo: "Every game on the board was already live or final. Pick another date.", avoided: [], discipline, noPlay: true, exposure: 0, considered: 0, passed: 0 },
+        {
+          headline: "No active slate", memo: "Every game on the board was already live or final. Pick another date.", avoided: [],
+          discipline, noPlay: true, exposure: 0, considered: 0, passed: 0,
+          agentActivity: roster.map((a) => ({
+            codename: a.codename,
+            role: (a.codename === "MMA_EXPERT" ? "hybrid" : (DEF_BY_ID.get(a.agentKey)?.kind ?? "deterministic")) as AgentActivityRole,
+            status: "no_candidates" as AgentActivityStatus,
+            gamesReviewed: 0, candidatesReviewed: 0, candidatesBacked: 0,
+            reviewKeeps: 0, reviewTrims: 0, reviewVetoes: 0, releasedPicks: 0,
+            note: "No upcoming games were available in this run.",
+          })),
+        },
         [], new Map(),
       );
       return;
@@ -332,9 +345,9 @@ export async function runPipeline(
       const s = summariseIntel(intels);
       const why = [...s.rejected].map(([k, n]) => `${n}× ${k}`).join("; ");
       await trace(runId, { layer: "scout", agent: "QUANT", message: `Market-anchored baseline on ${s.usable}/${intels.length} team games — ${s.withProjection} carry ESPN's independent win projection. Edges are measured against the vig-free price, never against win-loss records.`, mood: "info" });
-      await trace(runId, { layer: "scout", agent: "MEDIC", message: `Injury effects priced on ${s.injurySpots} games${s.unchecked ? `; ${s.unchecked} games passed because their injury report could not be fetched` : ""}.`, mood: s.unchecked ? "warn" : "info" });
+      await trace(runId, { layer: "scout", agent: "MEDIC", message: `${intels.length - s.unchecked} injury reports fetched; ${s.unchecked} games remain injury-unknown and stay eligible without a MEDIC adjustment. Unknown reports carry a +1.5pt EV hurdle and 25% stake-trust haircut. Confirmed injury effects moved ${s.injurySpots} games.`, mood: s.unchecked ? "warn" : "info" });
       await trace(runId, { layer: "scout", agent: "CHRONO", message: `${s.restSpots} games with a rest/schedule edge, shrunk to the unpriced remainder.`, mood: "info" });
-      await trace(runId, { layer: "scout", agent: "SHARP", message: `${s.usable} boards validated${why ? `; passed on: ${why}` : ""}.`, mood: why ? "warn" : "success" });
+      await trace(runId, { layer: "scout", agent: "SHARP", message: `${s.usable} team boards passed core validation. SHARP checks price quality only (not directional total confirmation)${why ? `; game-level data gaps: ${why}` : ""}. Missing either side's posted spread/total price skips only that market.`, mood: why ? "warn" : "success" });
     }
     if (bouts.length) {
       const withStats = bouts.filter((g) => g.combat?.dist.statsUsed).length;
@@ -363,8 +376,8 @@ export async function runPipeline(
     await trace(runId, {
       layer: "council", agent: "HISTORIAN",
       message: health.overall.n === 0
-        ? "No graded picks from the v5 engine yet — it earns its own track record; older results are not used to judge it."
-        : `v5 track record (28d): ${health.overall.note}.${throttled.length ? ` Throttled: ${throttled.map(([k, h]) => `${k} (${h.status})`).join(", ")}.` : " No bucket is cold."}${health.globalBump ? " Whole engine running cold — raising every bar by 1 point." : ""}`,
+        ? "No graded picks from the market-anchored engine yet — it earns its own track record; older results are not used to judge it."
+        : `market-anchored track record (28d): ${health.overall.note}.${throttled.length ? ` Throttled: ${throttled.map(([k, h]) => `${k} (${h.status})`).join(", ")}.` : " No bucket is cold."}${health.globalBump ? " Whole engine running cold — raising every bar by 1 point." : ""}`,
       mood: throttled.length || health.globalBump ? "warn" : "info",
     });
 
@@ -399,9 +412,13 @@ export async function runPipeline(
       sport: r.sport, eventId: r.eventId, cluster: clusterFor(r.category, r.grade), units: r.units, grade: r.grade,
     }));
 
+    let reviewLogs: ReviewLog[] = [];
+    const reviewJobCandidates = new Map<string, Candidate[]>();
+    let reviewStageStatus: AgentActivityStatus = mode !== "llm" ? "not_called" : pool.length ? "not_called" : "no_candidates";
     if (mode === "llm" && pool.length) {
       const elapsed = Date.now() - t0;
       if (elapsed > 32_000) {
+        reviewStageStatus = "budget_skipped";
         await trace(runId, { layer: "analyst", agent: "STRATEGA", message: "Skipping LLM review — the slate took too long to load to stay inside the host's time limit. The deterministic card stands.", mood: "warn" });
       } else {
         const first = selectCard({ cands: pool, ...common, ledger: ledgerSeed });
@@ -430,7 +447,9 @@ export async function runPipeline(
           { agentId: "analyst-stratega", prompt: agentRow("analyst-stratega")?.prompt ?? "", cands: shortlist },
           { agentId: "analyst-contrarian", prompt: agentRow("analyst-contrarian")?.prompt ?? "", cands: shortlist },
         ];
+        for (const job of jobs) reviewJobCandidates.set(job.agentId, job.cands);
         const { reviews, log } = await collectReviews({ jobs, keys, enabled: llmEnabled, budgetMs: 20_000 });
+        reviewLogs = log;
         const named: SourcedReview[] = reviews.map((r) => ({ ...r, source: agentRow(r.source)?.codename ?? r.source }));
         const res = applyReviews(shortlist, named);
         for (const l of log) {
@@ -473,6 +492,120 @@ export async function runPipeline(
       const h = health.buckets.get(c.bucket) ?? NEUTRAL;
       c.signals = stampAgents(c, h, knobs);
     }
+
+    const reviewLogByAgent = new Map(reviewLogs.map((entry) => [entry.agentId, entry]));
+    const reviewStatusFor = (agentKey: string): AgentActivityStatus => {
+      const log = reviewLogByAgent.get(agentKey);
+      if (log) return log.status;
+      if (mode !== "llm") return "not_called";
+      if (!pool.length) return "no_candidates";
+      if (reviewStageStatus === "budget_skipped") return "budget_skipped";
+      return "no_candidates"; // this sport was not represented in the bounded 18-candidate shortlist
+    };
+    const agentActivity: AgentRunActivity[] = roster.map((agent) => {
+      const code = agent.codename;
+      const definition = DEF_BY_ID.get(agent.agentKey);
+      const role: AgentActivityRole = code === "MMA_EXPERT" ? "hybrid" : (definition?.kind ?? "deterministic");
+      const releasedPicks = card.filter((c) => c.signals.includes(code)).length;
+      const supported = all.filter((c) => {
+        const h = health.buckets.get(c.bucket) ?? NEUTRAL;
+        return backersOf(c, h).has(code);
+      });
+      if (role === "reviewer") {
+        const log = reviewLogByAgent.get(agent.agentKey);
+        const reviewed = reviewJobCandidates.get(agent.agentKey) ?? [];
+        const status = reviewStatusFor(agent.agentKey);
+        const deterministicBacked = (code === "STRATEGA" || code === "CONTRARIAN")
+          ? supported.length
+          : 0;
+        const note = log
+          ? safeReviewerActivityNote(log)
+          : status === "not_called"
+            ? deterministicBacked
+              ? `LLM reviewer was not called; its deterministic ${code === "STRATEGA" ? "convergence" : "underdog"} rule independently backed ${deterministicBacked} candidates.`
+              : safeReviewerActivityNote({ status })
+            : safeReviewerActivityNote({ status });
+        return {
+          codename: code, role, status,
+          gamesReviewed: new Set(reviewed.map((c) => `${c.game.sport}:${c.game.eventId}`)).size,
+          candidatesReviewed: log?.candidatesReviewed ?? 0,
+          candidatesBacked: all.filter((c) => c.reviewBackers?.includes(code) || ((code === "STRATEGA" || code === "CONTRARIAN") && supported.includes(c))).length,
+          reviewKeeps: log?.keeps ?? 0, reviewTrims: log?.trims ?? 0, reviewVetoes: log?.vetoes ?? 0,
+          releasedPicks, note: note.slice(0, 220),
+        };
+      }
+      if (role === "hybrid") {
+        const fightCands = all.filter((c) => !!c.game.combat);
+        const log = reviewLogByAgent.get(agent.agentKey);
+        const status: AgentActivityStatus = bouts.length ? (log?.status === "active" ? "active" : "model_only") : "no_candidates";
+        return {
+          codename: code, role, status, gamesReviewed: bouts.length,
+          candidatesReviewed: fightCands.length + (log?.candidatesReviewed ?? 0),
+          candidatesBacked: fightCands.filter((c) => c.signals.includes(code) || c.reviewBackers?.includes(code)).length,
+          reviewKeeps: log?.keeps ?? 0, reviewTrims: log?.trims ?? 0, reviewVetoes: log?.vetoes ?? 0,
+          releasedPicks, note: bouts.length ? `${bouts.length} bouts evaluated by the deterministic joint model${log ? `; LLM review ${log.status}` : "; no fight-specific LLM review recorded"}.` : "No combat bouts on this slate.",
+        };
+      }
+
+      let gamesReviewed = intels.length;
+      let candidatesReviewed = all.length;
+      let candidatesBacked = all.filter((c) => c.signals.includes(code)).length;
+      let status: AgentActivityStatus = all.length ? "active" : "no_candidates";
+      let note = "Deterministic signal evaluated against the available slate.";
+      if (code === "MEDIC") {
+        const fetched = intels.filter(({ g }) => g.context.injuriesChecked === true).length;
+        const unknown = intels.length - fetched;
+        gamesReviewed = fetched;
+        candidatesReviewed = all.filter((c) => !c.game.combat && c.game.context.injuriesChecked === true).length;
+        status = fetched ? "active" : intels.length ? "data_unavailable" : "no_candidates";
+        note = `${fetched} injury reports fetched; ${unknown} remain unknown. Unknown reports generate no MEDIC signal.`;
+      } else if (code === "CHRONO") {
+        const withRest = intels.filter(({ g }) => !!g.rest).length;
+        gamesReviewed = withRest;
+        candidatesReviewed = all.filter((c) => !!c.game.rest).length;
+        status = withRest ? "active" : intels.length ? "data_unavailable" : "no_candidates";
+        note = withRest ? `${withRest} games had usable rest/schedule data.` : "No rest/schedule data was available for this slate.";
+      } else if (code === "SHARP") {
+        candidatesReviewed = all.filter((c) => c.priceSource === "book").length;
+        status = candidatesReviewed ? "active" : intels.length ? "data_unavailable" : "no_candidates";
+        note = candidatesReviewed
+          ? `Validated posted-price quality for ${candidatesReviewed} sportsbook-priced candidates. SHARP is a price-quality check, not an independent directional total signal.`
+          : "No complete sportsbook-priced candidates were available for SHARP to validate.";
+      } else if (code === "PROPS") {
+        candidatesReviewed = all.filter((c) => c.priceSource === "model" && !c.game.combat).length;
+        status = candidatesReviewed ? "active" : "not_requested";
+        note = candidatesReviewed ? `${candidatesReviewed} explicitly requested model-priced derivative candidates evaluated.` : "No derived player or segment markets were requested or generated.";
+      } else if (code === "HISTORIAN") {
+        const measured = [...health.buckets.values()].filter((h) => h.n >= 20).length;
+        status = "active";
+        candidatesReviewed = all.length;
+        candidatesBacked = supported.length;
+        note = measured ? `${measured} market buckets met the 20-graded-pick evidence threshold.` : "Track-record gating ran, but no bucket yet has 20 graded picks.";
+      } else if (code === "COMMISSIONER") {
+        status = "active";
+        candidatesReviewed = all.length;
+        candidatesBacked = card.length;
+        note = `${all.length} candidates considered; ${card.length} wagers released. Passing is a valid decision.`;
+      } else if (code === "RISK") {
+        gamesReviewed = card.length;
+        candidatesReviewed = card.length;
+        candidatesBacked = card.length;
+        status = card.length ? "active" : "not_applicable";
+        note = card.length ? `Sized and risk-capped ${card.length} released wagers.` : "No released wager required stake sizing.";
+      } else if (code === "QUANT") {
+        const teamCandidates = all.filter((c) => !c.game.combat);
+        gamesReviewed = intels.length;
+        candidatesReviewed = teamCandidates.length;
+        status = intels.length ? "active" : "no_candidates";
+        note = intels.length
+          ? `${intels.length} team games and ${teamCandidates.length} team-market candidates evaluated from de-vigged sportsbook prices.`
+          : "No team-sport games were present; MMA bouts are evaluated by the separate joint combat model.";
+      }
+      return {
+        codename: code, role, status, gamesReviewed, candidatesReviewed, candidatesBacked,
+        reviewKeeps: 0, reviewTrims: 0, reviewVetoes: 0, releasedPicks, note: note.slice(0, 220),
+      };
+    });
 
     const priced = intels.filter((x) => x.intel.usable).length + bouts.length;
     const intelSummary = intels.length ? summariseIntel(intels) : null;
@@ -528,7 +661,7 @@ export async function runPipeline(
       headline, memo, avoided,
       discipline, exposure, considered: all.length, passed: all.length - card.length,
       noPlay: card.length === 0 && standing.length === 0,
-      leans: leans.length, funnel,
+      leans: leans.length, funnel, agentActivity,
     };
     await finishRun(runId, ownerId, run.slateDate, decision, card, health.buckets, leans, standing, knobs, playbookNos);
   } catch (err) {
@@ -718,9 +851,6 @@ export async function storeForecasts(
         side: f.side,
         pModel: f.pModel,
         pMarket: f.pMarket,
-        homeMl: f.homeML,
-        awayMl: f.awayML,
-        oddsProvider: f.oddsProvider,
         note: f.note,
         runId,
         engineVersion: ENGINE_VERSION,
@@ -735,9 +865,6 @@ export async function storeForecasts(
         side: sql`excluded.side`,
         pModel: sql`excluded.p_model`,
         pMarket: sql`excluded.p_market`,
-        homeMl: sql`excluded.home_ml`,
-        awayMl: sql`excluded.away_ml`,
-        oddsProvider: sql`excluded.odds_provider`,
         note: sql`excluded.note`,
         runId: sql`excluded.run_id`,
         engineVersion: sql`excluded.engine_version`,
@@ -790,7 +917,17 @@ export async function gradePending(): Promise<{
     .orderBy(asc(predictions.id))
     .limit(250);
   const result: Awaited<ReturnType<typeof gradePending>> = { graded: 0, wins: 0, losses: 0, pushes: 0, voided: 0 };
-  if (!pending.length) return result;
+  if (!pending.length) {
+    // Playbook eligibility is a scheduled evaluation, not a side effect of there
+    // being something to grade today. A no-pending cycle must still reevaluate.
+    try {
+      const moved = await reviewPlaybooks();
+      if (moved.length) result.playbooks = moved;
+    } catch {
+      // Best effort; a later grading cycle retries.
+    }
+    return result;
+  }
 
   const finalsCache = new Map<string, FinalScore[]>();
   const creditList: GradedForRating[] = [];

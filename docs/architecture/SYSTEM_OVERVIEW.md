@@ -15,15 +15,13 @@ Browser / War Room
   → Next.js API route (src/app/api/*)
   → request validation / owner / key / admin gates
   → src/lib/engine.ts
-      → ESPN slate and event enrichment
-      → market de-vig and model adjustments
+      → ESPN slate and event enrichment (injury lookups evenly sampled across slate)
+      → market de-vig and model adjustments (unknown injury data is explicit; sportsbook prices must be posted)
       → candidate generation
-      → bounded reviewer checks (optional LLM)
+      → bounded reviewer checks (optional LLM; only explicit KEEP earns reviewer backing)
       → selection, staking, correlation and lean gates
-      → run / pick / forecast persistence
+      → run / pick / forecast persistence + aggregate per-agent activity in runs.council JSONB
   → API response → app-shell and focused UI components
-      → Tonight's Board cards pair each game with its saved forecast snapshot
-      → Scoreboard latest results show captured pregame odds/provider
 
 Daily Vercel Cron
   → GET/POST /api/cron/daily
@@ -35,14 +33,21 @@ Daily Vercel Cron
 - API routes are adapters; pure domain logic belongs in `src/lib/`.
 - `src/lib/engine.ts` coordinates pipeline operations.
 - Team and MMA pricing are separate modules, with shared edge / selection primitives.
-- `agents.ts`, `playbook.ts`, `roster.ts` and `health.ts` manage review playbooks and evidence gates.
+- `agents.ts`, `playbook.ts`, `roster.ts` and `health.ts` manage review playbooks and evidence gates. `agent-activity.ts` separately aggregates participation; `/api/agents` exposes counts/statuses to the Roster without turning activity into a performance record.
 - `forecast.ts`, `daily.ts`, `grading.ts` and `ledger-export.ts` handle forecast lifecycle, settlement and reporting.
-- Components consume API payload types from `src/components/types.ts`; do not import server-only modules into client components. The War Room joins forecasts by `sport|eventId`; the Scoreboard prefers raw pregame odds snapshots and labels historical no-vig fair-price reconstructions explicitly.
+- Components consume API payload types from `src/components/types.ts`; do not import server-only modules into client components.
 
 ## Persistence
 
 `src/db/schema.ts` is the Drizzle schema. `src/lib/schema.ts` is the runtime bootstrap. Both must stay aligned. The runtime DB connection is lazy (`src/db/index.ts`). See PROJECT_BIBLE §§4, 11–13 for the full model and API contracts.
 
+## Strategy integrity and agent accountability
+
+- Injury enrichment is a bounded, evenly spread sample across a slate. A successfully fetched empty report is not the same as an unavailable report; unknown reports provide no MEDIC adjustment and carry additional EV / stake-trust safeguards.
+- Spread and game-total markets require actual two-sided posted prices. SHARP validates price quality but cannot satisfy a directional confirmation requirement.
+- Reviewer records credit only explicit, valid KEEP decisions; trims / vetoes are activity, not pick backing. Deterministic convergence / underdog rules remain separately observable.
+- Every run writes aggregate activity to existing `runs.council` JSONB. It is not W–L and does not include identifiers, picks, matchup names, odds, prompts or API keys. A no-pending grading cycle still triggers playbook reevaluation.
+
 ## Evidence limits
 
-Fake ESPN / PGlite tests prove local deterministic behaviour only. They do not prove current ESPN feed compatibility, actual Vercel deployment, production DB behaviour or phone layout. Verify those separately through the deployed diagnostics and owner/browser acceptance.
+Fake ESPN / PGlite tests prove local deterministic behaviour only. They do not prove current ESPN feed compatibility, actual Vercel deployment, production DB behaviour or phone layout. Activity telemetry also cannot establish an agent's skill without prospective counterfactual outcomes. Verify live feeds, Actions, Vercel, production DB, shadow evaluation and phone layout separately.

@@ -265,7 +265,7 @@ function cand(over: Partial<Candidate> = {}): Candidate {
   const c: Candidate = {
     id: ++n, game: teamGame({ eventId: `pb${n}` }), category: "spread", pick: `pick ${n}`, lineLabel: "x",
     odds, priceSource: "book", modelProb: p, pPush: 0, marketProb: 0.5, fairOdds: -130, minOdds: null,
-    ev: evPerUnit(p, odds, 0), trust: 1, signals: ["QUANT", "NBA_EXPERT"], agree: 2, thesis: "",
+    ev: evPerUnit(p, odds, 0), trust: 1, signals: ["QUANT"], reviewBackers: ["NBA_EXPERT"], agree: 2, thesis: "",
     grade: { side: "home", line: -3.5 }, bucket: bucketOf("nba", "spread"), cluster: "side", rank: 0, ...over,
   };
   c.ev = over.ev ?? evPerUnit(c.modelProb, c.odds, c.pPush);

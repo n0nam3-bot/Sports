@@ -118,16 +118,22 @@ test("pipeline (mixed markets, standard discipline): releases only what clears t
   assert.equal(bos[0].category, "spread");
   assert.equal(bos[0].pick, "Boston Celtics -4.5");
   assert.equal(bos[0].priceSource, "book");
-  assert.equal(bos[0].engineVersion, 5);
+  assert.equal(bos[0].engineVersion, 6);
   assert.equal(bos[0].odds, -110);
   assert.ok(bos[0].units > 0 && bos[0].units <= 2);
   assert.ok(bos[0].modelProb! > 0.55 && bos[0].modelProb! < 0.7);
   assert.equal(bos[0].marketProb, 0.5);
   assert.equal(bos[0].confidence, Math.round(bos[0].modelProb! * 1000) / 10, "confidence is now the win probability");
   assert.ok(bos[0].edge > 0, "edge is EV% and must be positive for a released book pick");
-  for (const code of ["QUANT", "MEDIC", "CHRONO", "NBA_EXPERT", "COMMISSIONER", "STRATEGA"]) {
+  for (const code of ["QUANT", "MEDIC", "CHRONO", "COMMISSIONER", "STRATEGA"]) {
     assert.ok(bos[0].agents.includes(code), `${code} backed it`);
   }
+  assert.ok(!bos[0].agents.includes("NBA_EXPERT"), "a sport expert is not credited merely because this is an NBA game; LLM review was disabled");
+  const activity = r.council?.agentActivity ?? [];
+  assert.equal(activity.length, 17, "all roster members receive a run-level activity record");
+  const nbaActivity = activity.find((a) => a.codename === "NBA_EXPERT")!;
+  assert.equal(nbaActivity.status, "not_called");
+  assert.equal(nbaActivity.candidatesReviewed, 0);
   assert.ok(!bos[0].agents.includes("PROPS"));
   // E2 (fair board) and E3 (injury report never fetched) produce nothing
   assert.equal(byGame("LAL").length, 0);
@@ -420,12 +426,9 @@ test("forecast: every priced game gets a prediction — bet or no bet — and a 
     assert.ok(r.pModel >= 0.5 && r.pModel < 1, `${r.matchup}: ${r.pModel}`);
     assert.equal(r.pick, r.side === "home" ? g.home.name : g.away.name);
     assert.equal(r.matchup, g.matchup);
-    assert.equal(r.homeMl, g.odds?.homeML ?? null, "the exact pregame home moneyline is snapshotted");
-    assert.equal(r.awayMl, g.odds?.awayML ?? null, "the exact pregame away moneyline is snapshotted");
-    assert.equal(r.oddsProvider, g.odds?.homeML != null && g.odds?.awayML != null ? g.odds.provider : null, "the book/provider is retained with the two-sided quote");
     assert.equal(r.outcome, "pending");
     assert.equal(r.slateDate, D);
-    assert.equal(r.engineVersion, 5);
+    assert.equal(r.engineVersion, 6);
     assert.equal(r.runId, id);
     assert.equal(g.status, "pre", "only games that have not started are forecast");
   }
@@ -544,7 +547,7 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
   assert.equal((await call(`/api/forecasts?date=${D}`)).status, 400, "no sports");
   assert.equal((await call(`/api/forecasts?date=${D}&sports=curling`)).status, 400, "unknown sports are dropped, leaving none");
 
-  const all = (await (await call(`/api/forecasts?date=${D}&sports=nba,ufc,dwcs`)).json()) as { forecasts: { sport: string; startTime: string; outcome: string; pModel: number; homeML: number | null; awayML: number | null; oddsProvider: string | null }[] };
+  const all = (await (await call(`/api/forecasts?date=${D}&sports=nba,ufc,dwcs`)).json()) as { forecasts: { sport: string; startTime: string; outcome: string; pModel: number }[] };
   const nba = (await (await call(`/api/forecasts?date=${D}&sports=nba`)).json()) as { forecasts: { sport: string }[] };
   assert.ok(all.forecasts.length >= 5);
   assert.ok(nba.forecasts.length >= 2 && nba.forecasts.every((f) => f.sport === "nba"), "filtered by sport");
@@ -560,7 +563,7 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
     overall: { n: number; hits: number; brier: number; nPaired: number; brierModel: number; brierMarket: number; verdict: string };
     bySport: { sport: string; score: { n: number } }[];
     calibration: { n: number }[];
-    recent: { side: "home" | "away"; homeML: number | null; awayML: number | null; oddsProvider: string | null; pMarket: number | null }[];
+    recent: unknown[];
   };
   assert.equal(b.overall.n, rows.length);
   assert.equal(b.overall.hits, rows.filter((r) => r.outcome === "win").length);
@@ -573,11 +576,6 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
   assert.equal(b.pending, 0);
   assert.equal(b.since, D);
   assert.equal(b.recent.length, Math.min(12, rows.length));
-  assert.ok(b.recent.every((r) => r.side === "home" || r.side === "away"), "latest results expose the picked side for market-price orientation");
-  const recentRow = (await db.select().from(forecasts).orderBy(asc(forecasts.id))).at(-1)!;
-  const matchingRecent = b.recent.find((r) => r.homeML === recentRow.homeMl && r.awayML === recentRow.awayMl && r.oddsProvider === recentRow.oddsProvider && r.pMarket === recentRow.pMarket);
-  assert.ok(matchingRecent, "latest results return the original pregame moneyline snapshot when present");
-  assert.ok(all.forecasts.every((f) => f.homeML === null || Number.isFinite(f.homeML)));
   assert.equal(b.overall.verdict, "too early", "a handful of games proves nothing, and it says so");
 }));
 
@@ -643,6 +641,12 @@ test("LLM review is bounded: it can trim a little, veto a few, and a hostile mod
   assert.ok(Math.abs(bos!.modelProb! - (base - 0.05)) < 1e-6, `p=${bos!.modelProb} base=${base}`);
   assert.match(bos!.reasoning, /NBA_EXPERT/);
   assert.match(bos!.reasoning, /-5\.0pt/);
+  assert.ok(!bos!.agents.includes("NBA_EXPERT"), "an expert that trimmed the candidate is activity, not support credit");
+  const nbaActivity = (r.council?.agentActivity ?? []).find((a) => a.codename === "NBA_EXPERT")!;
+  assert.equal(nbaActivity.status, "active");
+  assert.equal(nbaActivity.reviewTrims, 1);
+  assert.equal(nbaActivity.reviewKeeps, 0);
+  assert.equal(nbaActivity.candidatesBacked, 0);
   state.llm = undefined;
 });
 

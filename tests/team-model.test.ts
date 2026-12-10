@@ -113,14 +113,67 @@ test("one lonely signal is not enough in standard mode", () => {
   assert.equal(sel.card.length, 0);
 });
 
-test("unknown injury status → pass (we can't tell what the market already knows)", () => {
+test("unknown injury report keeps a game analyzable but adds no MEDIC signal and cuts model trust", () => {
   const g = teamGame({
     rest: rest({ awayB2B: true }),
     context: { homeProbables: [], awayProbables: [], notes: [], lineupPosted: false, injuriesChecked: false },
   });
+  const intel = readGame(g);
+  assert.equal(intel.usable, true);
+  assert.equal(intel.injuryDataMissing, true);
+  assert.equal(intel.injAdj, 0, "unknown is not interpreted as healthy or injured");
+  assert.match(forecastTeam(g, intel)?.note ?? "", /injury report unavailable/);
   const r = evaluateTeamGame(g, mixed, idGen());
-  assert.equal(r.cands.length, 0);
-  assert.match(r.skipped.join(" "), /injury report not fetched/);
+  assert.ok(r.cands.length > 0, "markets remain candidates for price/EV evaluation");
+  for (const c of r.cands) {
+    assert.ok(!c.signals.includes("MEDIC"), `${c.category} cannot claim an unavailable injury report`);
+    assert.equal(c.trust, 0.75, "unknown injury data reduces stake trust by 25%");
+  }
+  const sel = selectCard({ cands: r.cands, discipline: "standard" });
+  assert.equal(sel.card.length, 0, "a single rest signal cannot meet Standard confirmation");
+});
+
+test("SHARP price quality is not miscounted as a second directional signal for game totals", () => {
+  const g = teamGame({
+    context: { homeProbables: [], awayProbables: [], notes: [], lineupPosted: false, injuriesChecked: true, predictor: null },
+    rest: rest(),
+    odds: odds({ overOdds: -102, underOdds: -102 }),
+  });
+  const total = evaluateTeamGame(g, mixed, idGen()).cands.find((c) => c.category === "total");
+  assert.ok(total, "posted total is evaluated");
+  assert.ok(total.signals.includes("SHARP"), "SHARP may validate the posted price");
+  assert.equal(total.agree, 0, "price quality is not directional agreement");
+  total.modelProb = 0.7;
+  total.ev = 0.2;
+  const selected = selectCard({ cands: [total], discipline: "standard" });
+  assert.equal(selected.card.length, 0);
+  assert.match(selected.rejected[0].reason, /independent directional signals/);
+  assert.match(selected.rejected[0].reason, /SHARP validates price quality rather than direction/);
+});
+
+test("a missing sportsbook side price skips only its affected spread or total market", () => {
+  const g = teamGame({ odds: odds({ homeSpreadOdds: null, awaySpreadOdds: null, overOdds: null, underOdds: null }) });
+  const view = marketView(g);
+  assert.equal(view.spreadPriced, false);
+  assert.equal(view.totalPriced, false);
+  assert.equal(view.pSpreadHome, null);
+  assert.equal(view.pOver, null);
+  const out = evaluateTeamGame(g, mixed, idGen());
+  assert.ok(out.cands.some((c) => c.category === "moneyline"), "the independently priced moneyline remains available");
+  assert.ok(!out.cands.some((c) => c.category === "spread" || c.category === "total"));
+  assert.match(out.skipped.join(" "), /spread skipped/);
+  assert.match(out.skipped.join(" "), /total skipped/);
+});
+
+test("unknown injury data adds the explicit EV hurdle even when two signals are present", () => {
+  const g = teamGame({ context: { homeProbables: [], awayProbables: [], notes: [], lineupPosted: false, injuriesChecked: false } });
+  const c = evaluateTeamGame(g, mixed, idGen()).cands.find((candidate) => candidate.category === "moneyline")!;
+  c.agree = 2;
+  c.signals = ["QUANT", "CHRONO"];
+  c.ev = 0.03;
+  const sel = selectCard({ cands: [c], discipline: "standard" });
+  assert.equal(sel.card.length, 0);
+  assert.match(sel.rejected[0]?.reason ?? "", /unknown-injury hurdle/);
 });
 
 test("no posted lines → pass", () => {
@@ -346,12 +399,17 @@ test("forecast: an away favourite is picked as the away side, with both probabil
   assert.ok(Math.abs(f.pMarket! - (1 - intel.market.pMlHome!)) < 1e-12);
 });
 
-test("forecast: nothing honest to say → none (unreadable game, no moneyline, unfetched injuries)", () => {
+test("forecast: unavailable injury data does not erase a market-anchored forecast", () => {
   const noMl = teamGame({ odds: odds({ homeML: null, awayML: null }) });
   assert.equal(forecastTeam(noMl, readGame(noMl)), null, "no moneyline → no market to anchor to");
   const blind = teamGame({ context: { homeProbables: [], awayProbables: [], notes: [], lineupPosted: false, injuriesChecked: false, predictor: null } });
-  assert.equal(readGame(blind).usable, false);
-  assert.equal(forecastTeam(blind, readGame(blind)), null, "'no injuries listed' is not 'we never looked'");
+  const intel = readGame(blind);
+  assert.equal(intel.usable, true, "unknown injury data is a caveat, not a reason to discard the game");
+  assert.equal(intel.injuryDataMissing, true);
+  assert.equal(intel.injAdj, 0, "unknown is not an empty/healthy injury report");
+  const forecast = forecastTeam(blind, intel);
+  assert.ok(forecast, "the verified market can still support a baseline forecast");
+  assert.match(forecast.note, /injury report unavailable/);
   const noLines = teamGame({ odds: null });
   assert.equal(forecastTeam(noLines, readGame(noLines)), null);
 });

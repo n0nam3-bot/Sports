@@ -117,7 +117,7 @@ export default function AgentsView({ agents, reload, isAdmin }: { agents: AgentC
         <Chip tone="violet">{agents.length} agents</Chip>
         <Chip tone={avgRating >= 1500 ? "green" : "amber"}>fleet rating {avgRating.toFixed(0)}</Chip>
         <Chip tone="slate">card record {totalW}W – {totalL}L</Chip>
-        <Chip tone="cyan">{globalWinrate.toFixed(1)}% WR ({totalPredictions} picks, v5 engine)</Chip>
+        <Chip tone="cyan">{globalWinrate.toFixed(1)}% WR ({totalPredictions} picks, market-anchored model)</Chip>
         {slacking > 0 && <Chip tone="red">{slacking} slacking</Chip>}
         {slipping > 0 && <Chip tone="amber">{slipping} slipping</Chip>}
         <Chip tone={auto ? "green" : "slate"}>auto-upgrades {auto ? "on" : "off"}</Chip>
@@ -168,6 +168,10 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
   const record: PlaybookRecordC = pb?.record ?? { wins: agent.wins, losses: agent.losses, pushes: agent.pushes, voids: agent.voids ?? 0, winPct: strike };
   const isReviewer = pb ? pb.kind === "reviewer" : true;
   const standing = pb ? STANDING[pb.standing.status] : null;
+  const activity = agent.activity;
+  const activityTone = activity?.lastStatus === "active" || activity?.lastStatus === "model_only" ? "text-[#37ff8b]"
+    : activity?.lastStatus === "failed" ? "text-[#ff6575]"
+      : activity?.lastStatus === "not_seen" ? "text-[#5f7089]" : "text-[#ffb020]";
 
   /** One admin call; shows the server's reason if it refuses. */
   async function call(method: "PATCH" | "POST", body: Record<string, unknown>): Promise<boolean> {
@@ -258,6 +262,39 @@ function AgentCard({ agent, reload, isAdmin }: { agent: AgentC; reload: () => vo
       <p className="mt-3 border-l-2 pl-3 text-[12px] leading-relaxed text-[#8fa3bd]" style={{ borderColor: `${layerColor}55` }}>
         {agent.job}
       </p>
+
+      {/* participation history is separate from the W-L record: an agent can review or reject candidates without backing a released bet. */}
+      {activity && (
+        <div className="mt-3 space-y-1.5 border border-white/8 bg-white/[0.02] p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#5f7089]">Activity · last {activity.windowRuns} War Room runs</span>
+            <span className={`font-mono text-[9px] font-bold uppercase tracking-[0.12em] ${activityTone}`}>
+              {activity.lastStatus.replace(/_/g, " ")}
+            </span>
+          </div>
+          {activity.reportedRuns === 0 ? (
+            <p className="text-[10.5px] leading-snug text-[#71839b]">No run telemetry recorded yet. Older runs predate this activity history; this is not evidence the agent was inactive.</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-[#9eb0c6]">
+                <span>{activity.activeRuns}/{activity.reportedRuns} active runs</span>
+                {activity.reviewCalls > 0 && <span>{activity.reviewCalls} reviewer calls</span>}
+                <span>{activity.gamesReviewed} games</span>
+                <span>{activity.candidatesReviewed} candidates reviewed</span>
+                <span>{activity.candidatesBacked} backed</span>
+                <span>{activity.releasedPicks} released</span>
+              </div>
+              {(activity.reviewKeeps + activity.reviewTrims + activity.reviewVetoes) > 0 && (
+                <div className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#71839b]">
+                  Reviewer decisions: <span className="text-[#37ff8b]">{activity.reviewKeeps} keep</span> · <span className="text-[#ffb020]">{activity.reviewTrims} trim</span> · <span className="text-[#ff6575]">{activity.reviewVetoes} veto</span>
+                </div>
+              )}
+              <p className="text-[10px] leading-snug text-[#71839b]">Latest: {activity.lastNote}</p>
+            </>
+          )}
+          <p className="text-[9px] leading-snug text-[#53657c]">Activity is not pick credit. The W–L record still counts only wagers this agent backed that were released and graded.</p>
+        </div>
+      )}
 
       {/* prompt */}
       <div className="mt-3">

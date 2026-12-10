@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.8.2",
-  name: "Scoreboard Forecast Accuracy Clarity",
+  version: "5.9.0",
+  name: "Strategy Pipeline Integrity & Agent Activity",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -68,6 +68,14 @@ export const RELEASE = {
     compactSportForecastAccuracy: true,
     scoreboardSharedForecastAccuracyVisuals: true,
     scoreboardPlainLanguageForecastLabels: true,
+    // strategy remediation (5.9.0)
+    evenSlateInjurySampling: true,
+    unknownInjuryRiskGuardrail: true,
+    verifiedSidePriceOnly: true,
+    reviewerKeepAttribution: true,
+    agentRunActivityTelemetry: true,
+    playbookReevaluationWithoutPendingBets: true,
+    totalMarketConfirmationDiagnostics: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

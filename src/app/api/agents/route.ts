@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/db";
-import { agents } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import { agents, runs } from "@/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 import {
   autoUpgradesEnabled,
   handTuneAgent,
@@ -12,6 +12,9 @@ import {
 } from "@/lib/agents";
 import { keysFromRequest, llmEnabledFromRequest, targetFor } from "@/lib/llm";
 import { HOUSE, isAdminRequest } from "@/lib/owner";
+import { aggregateAgentActivity, type AgentActivityRun } from "@/lib/agent-activity";
+import { DEF_BY_ID } from "@/lib/roster";
+import { cleanParams } from "@/lib/playbook";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -21,15 +24,38 @@ export async function GET(req: NextRequest) {
   const llmEnabled = llmEnabledFromRequest(req);
   const list = await listAgents();
   const playbooks = await playbookReport(list);
+  // Only agent-level aggregate counts leave the server. No run ids, owners,
+  // games, picks, prices, reviewer prompts, or visitor credentials are exposed.
+  const activityRows = await db
+    .select({ createdAt: runs.createdAt, council: runs.council })
+    .from(runs)
+    .orderBy(desc(runs.id))
+    .limit(50);
+  const activityRuns: AgentActivityRun[] = activityRows.map((row) => ({
+    createdAt: row.createdAt,
+    activities: row.council?.agentActivity ?? [],
+  }));
   // Model assignment is computed live so visitor-supplied keys are reflected
   // immediately, without persisting anyone's credentials.
-  const withLive = list.map((a) => ({
-    ...a,
-    model: targetFor(a.agentKey, keys, llmEnabled)?.label ?? "heuristic-core",
-    // The playbook the agent is running now: its record (W-L-P, voids, win %), how it is judged,
-    // its place on the ladder, and every playbook it ran before.
-    playbook: playbooks[a.id],
-  }));
+  const withLive = list.map((a) => {
+    const definition = DEF_BY_ID.get(a.agentKey);
+    return {
+      ...a,
+      // Deterministic job/spec text is code-owned. Serve the current definition immediately,
+      // without resetting playbook W-L history or requiring a PROMPT_VERSION migration.
+      ...(definition ? {
+        job: definition.job,
+        ...(definition.kind === "deterministic"
+          ? { prompt: definition.render(a.ladderStep, cleanParams(a.params)) }
+          : {}),
+      } : {}),
+      model: targetFor(a.agentKey, keys, llmEnabled)?.label ?? "heuristic-core",
+      // The playbook the agent is running now: its record (W-L-P, voids, win %), how it is judged,
+      // its place on the ladder, and every playbook it ran before.
+      playbook: playbooks[a.id],
+      activity: aggregateAgentActivity(activityRuns, a.codename, 50),
+    };
+  });
   return Response.json({ agents: withLive, isAdmin: isAdminRequest(req), autoUpgrades: autoUpgradesEnabled() });
 }
 

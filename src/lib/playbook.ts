@@ -307,8 +307,8 @@ export function capFor(base: number, capScale: number): number {
  * (RISK is added later, once the stake is known: see `stampAgents`.) One definition, used both to apply
  * a slacking agent's surcharge and to credit the agents afterwards, so the two can never disagree.
  */
-export function backersOf(c: Pick<Candidate, "signals" | "agree" | "odds" | "modelProb">, health: { n: number }): Set<string> {
-  const out = new Set<string>(c.signals);
+export function backersOf(c: Pick<Candidate, "signals" | "reviewBackers" | "agree" | "odds" | "modelProb">, health: { n: number }): Set<string> {
+  const out = new Set<string>([...c.signals, ...(c.reviewBackers ?? [])]);
   out.add("COMMISSIONER"); // the card's record is the commissioner's record
   if (c.agree >= 2) out.add("STRATEGA"); // convergence of independent signals
   if (c.odds > 0 || c.modelProb < 0.5) out.add("CONTRARIAN"); // plus-money / underdog angles
@@ -318,7 +318,7 @@ export function backersOf(c: Pick<Candidate, "signals" | "agree" | "odds" | "mod
 
 /** The extra EV a pick must clear because of the agents that back it (the largest surcharge, not the sum). */
 export function surchargeFor(
-  c: Pick<Candidate, "signals" | "agree" | "odds" | "modelProb">,
+  c: Pick<Candidate, "signals" | "reviewBackers" | "agree" | "odds" | "modelProb">,
   health: { n: number },
   knobs: Knobs,
 ): number {

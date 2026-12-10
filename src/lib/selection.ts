@@ -89,6 +89,8 @@ export const LEAN_MIN_EV = 0.004;
 const LEAN_REASONS = /is under the|confirming signals|too thin|card is full|daily risk cap/;
 
 const isCombat = (c: Candidate): boolean => COMBAT_CATEGORIES.has(c.category);
+/** Additional EV required when the team game's injury report is unavailable. */
+export const UNKNOWN_INJURY_EV_BUMP = 0.015;
 const isDerived = (c: Candidate): boolean => c.priceSource === "model" && !isCombat(c);
 
 /** Same-bout picks that cannot both be right. */
@@ -120,11 +122,18 @@ function gate(c: Candidate, cfg: DisciplineConfig, h: BucketHealth, globalBump: 
   }
 
   const sportBump = PARAMS[c.game.sport]?.evBump ?? 0.01;
+  const injuryDataBump = !c.game.combat && c.game.context.injuriesChecked !== true ? UNKNOWN_INJURY_EV_BUMP : 0;
   // + the largest surcharge among the agents that back this pick (0 unless one of them has been stepped up)
-  const need = cfg.minEv + sportBump + h.evBump + globalBump + (isDerived(c) ? 0.01 : 0) + surchargeFor(c, h, knobs);
-  if (c.ev < need) return `EV ${(c.ev * 100).toFixed(1)}% is under the ${(need * 100).toFixed(1)}% needed`;
+  const need = cfg.minEv + sportBump + h.evBump + globalBump + (isDerived(c) ? 0.01 : 0) + injuryDataBump + surchargeFor(c, h, knobs);
+  if (c.ev < need) {
+    const qualifier = injuryDataBump ? ` (includes ${(injuryDataBump * 100).toFixed(1)}pt unknown-injury hurdle)` : "";
+    return `EV ${(c.ev * 100).toFixed(1)}% is under the ${(need * 100).toFixed(1)}% needed${qualifier}`;
+  }
   if (isDerived(c) && c.modelProb < 0.57) return "probability too low for a market with no posted line";
   if (!isDerived(c) && c.agree < cfg.minAgree) {
+    if (c.category === "total") {
+      return `game total needs ${cfg.minAgree} independent directional signals; this candidate has ${c.agree}. MEDIC is currently the only total-direction signal, and SHARP validates price quality rather than direction`;
+    }
     return `only ${c.agree} of the ${cfg.minAgree} confirming signals needed`;
   }
   return null;

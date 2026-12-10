@@ -85,6 +85,10 @@ test("applying a trim lowers probability and EV; a boost can never be large", ()
     { source: "B", review: { id: d.id, verdict: "keep", deltaProb: 0.02, reason: "Rest edge understated by the model" } },
   ]);
   assert.ok(d.modelProb <= 0.55 + MAX_BOOST + 1e-9, `boost stacked to ${d.modelProb}`);
+  assert.deepEqual(d.reviewBackers?.sort(), ["A", "B"], "a valid KEEP is explicit reviewer support even when bounded");
+  const trimmed = cand();
+  applyReviews([trimmed], [{ source: "NBA_EXPERT", review: { id: trimmed.id, verdict: "trim", deltaProb: -0.02, reason: "Starting guard confirmed out after the report" } }]);
+  assert.equal(trimmed.reviewBackers, undefined, "a trim must not be credited as backing the bet");
 });
 
 test("stacked trims from several reviewers are capped in total", () => {
@@ -130,6 +134,8 @@ test("with no model configured the stage degrades gracefully (no calls, no effec
     const out = await collectReviews({ jobs: [{ agentId: "NBA_EXPERT", prompt: "p", cands: [c] }], keys: {}, enabled: true, budgetMs: 5000 });
     assert.equal(out.reviews.length, 0);
     assert.equal(out.log[0].ok, false);
+    assert.equal(out.log[0].status, "not_configured");
+    assert.equal(out.log[0].candidatesReviewed, 1);
     assert.match(out.log[0].note, /no model/);
   } finally {
     for (const [k, v] of Object.entries(before)) if (v != null) process.env[k] = v;

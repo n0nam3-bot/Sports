@@ -3,6 +3,7 @@
 import type { DailyJobResult } from "@/lib/daily";
 import type { Scoreboard } from "@/lib/forecast";
 import type { MoneylineBetSummary } from "@/lib/scoreboard-bets";
+import type { AgentActivitySummary } from "@/lib/agent-activity";
 
 export type DailyJobC = DailyJobResult;
 
@@ -76,7 +77,7 @@ export interface PredC {
   /** v5 picks: expected value per unit in percent. Older picks: a legacy score. */
   edge: number;
   agents: string[]; reasoning: string;
-  /** 0..1, null on picks from before the v5 engine */
+  /** 0..1, null on picks from before the market-anchored engine */
   modelProb?: number | null;
   marketProb?: number | null;
   /** "book" = a sportsbook's posted price; "model" = our own fair price */
@@ -136,6 +137,8 @@ export interface AgentC {
   improvements: ImprovementC[]; updatedAt: string;
   /** the playbook it is running now, how it is judged, and every playbook before it */
   playbook?: PlaybookC;
+  /** aggregate participation across the most recent shared War Room runs */
+  activity?: AgentActivitySummary;
 }
 
 // ---- personal bet tracker ----
