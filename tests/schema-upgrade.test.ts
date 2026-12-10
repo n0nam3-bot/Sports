@@ -140,15 +140,18 @@ test("forecasts: created on upgrade, one row per game, readable through the app'
   const { db } = await import("../src/db");
   const { forecasts } = await import("../src/db/schema");
   const cols = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name='forecasts'`)).map((c) => c.column_name);
-  for (const c of ["slate_date", "sport", "event_id", "matchup", "start_time", "pick", "side", "p_model", "p_market", "note", "run_id", "engine_version", "outcome", "final_score", "graded_at", "created_at", "updated_at"]) assert.ok(cols.includes(c), c);
+  for (const c of ["slate_date", "sport", "event_id", "matchup", "start_time", "pick", "side", "p_model", "p_market", "home_ml", "away_ml", "odds_provider", "note", "run_id", "engine_version", "outcome", "final_score", "graded_at", "created_at", "updated_at"]) assert.ok(cols.includes(c), c);
   assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='forecasts_game_idx'`)).length, 1);
   assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='forecasts_pending_idx'`)).length, 1);
 
-  const row = { slateDate: "2026-11-24", sport: "nba", eventId: "E9", matchup: "AAA @ BBB", startTime: new Date("2026-11-24T23:00:00Z"), pick: "BBB", side: "home", pModel: 0.62, pMarket: null };
+  const row = { slateDate: "2026-11-24", sport: "nba", eventId: "E9", matchup: "AAA @ BBB", startTime: new Date("2026-11-24T23:00:00Z"), pick: "BBB", side: "home", pModel: 0.62, pMarket: null, homeMl: -135, awayMl: 115, oddsProvider: "ESPN BET" };
   await db.insert(forecasts).values(row);
   const [back] = await db.select().from(forecasts);
   assert.equal(back.pModel, 0.62);
   assert.equal(back.pMarket, null, "no market number is stored as null, not as a guess");
+  assert.equal(back.homeMl, -135);
+  assert.equal(back.awayMl, 115);
+  assert.equal(back.oddsProvider, "ESPN BET");
   assert.equal(back.outcome, "pending");
   assert.equal(back.engineVersion, 5);
   assert.equal(back.note, "");

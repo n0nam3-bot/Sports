@@ -346,6 +346,10 @@ export const forecasts = pgTable(
     pModel: real("p_model").notNull(),
     /** the vig-free market's P(pick wins) — below 0.5 when the market favours the other side; null with no posted moneyline */
     pMarket: real("p_market"),
+    /** Original pregame sportsbook moneyline snapshot and provider; null when unavailable. */
+    homeMl: integer("home_ml"),
+    awayMl: integer("away_ml"),
+    oddsProvider: text("odds_provider"),
     /** one line of why: rest / injuries / ESPN projection, or fighter stats */
     note: text("note").notNull().default(""),
     /** the run that wrote it (informational; no foreign key) */

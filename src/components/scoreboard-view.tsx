@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw, Target } from "lucide-react";
-import { MIN_PAIRED, type Score, type Verdict } from "@/lib/forecast";
+import { forecastMoneylines, MIN_PAIRED, type Score, type Verdict } from "@/lib/forecast";
+import { formatAmerican } from "@/lib/edge";
 import type { DailyJobC, ScoreboardC } from "./types";
 import { ownerFetch } from "./keys";
 import { Chip, Panel, cx } from "./ui";
@@ -258,19 +259,31 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
             <div className="space-y-2">
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Latest results</h3>
               <Panel className="divide-y divide-white/6">
-                {sb.recent.map((r, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2.5">
-                    <div className="min-w-0 font-mono text-[11px]">
-                      <div className="truncate font-bold text-[#d7e3f0]">{r.matchup}</div>
-                      <div className="text-[#8fa3bd]">
-                        we picked <b className="text-[#d7e3f0]">{r.pick}</b> {pc(r.pModel, 0)}
-                        {r.pMarket != null ? ` · market ${pc(r.pMarket, 0)}` : ""} · <span className="text-[#5f7089]">{r.slateDate}</span>
+                {sb.recent.map((r, i) => {
+                  const prices = forecastMoneylines(r);
+                  const matchupSides = r.matchup.split(/\s+(?:@|vs)\s+/i);
+                  const awayLabel = matchupSides[0] || "away";
+                  const homeLabel = matchupSides[1] || "home";
+                  return (
+                    <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2.5">
+                      <div className="min-w-0 font-mono text-[11px]">
+                        <div className="truncate font-bold text-[#d7e3f0]">{r.matchup}</div>
+                        <div className="text-[#8fa3bd]">
+                          we picked <b className="text-[#d7e3f0]">{r.pick}</b> {pc(r.pModel, 0)}
+                          {r.pMarket != null ? ` · market ${pc(r.pMarket, 0)}` : ""} · <span className="text-[#5f7089]">{r.slateDate}</span>
+                        </div>
+                        {prices && (
+                          <div className="mt-0.5 text-[10px] text-[#71839c]">
+                            Pregame ML: <b className="text-[#b9c8dc]">{awayLabel} {formatAmerican(prices.away)}</b> · <b className="text-[#b9c8dc]">{homeLabel} {formatAmerican(prices.home)}</b>
+                            <span className="text-[#5f7089]"> · {prices.source === "book" ? `${r.oddsProvider || "sportsbook"} snapshot` : "no-vig fair (historical; original line not stored)"}</span>
+                          </div>
+                        )}
+                        {r.finalScore && <div className="truncate text-[10px] text-[#5f7089]">{r.finalScore}</div>}
                       </div>
-                      {r.finalScore && <div className="truncate text-[10px] text-[#5f7089]">{r.finalScore}</div>}
+                      <Chip tone={r.outcome === "win" ? "green" : "red"}>{r.outcome === "win" ? "right" : "wrong"}</Chip>
                     </div>
-                    <Chip tone={r.outcome === "win" ? "green" : "red"}>{r.outcome === "win" ? "right" : "wrong"}</Chip>
-                  </div>
-                ))}
+                  );
+                })}
               </Panel>
             </div>
           )}

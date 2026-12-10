@@ -22,6 +22,8 @@ Browser / War Room
       → selection, staking, correlation and lean gates
       → run / pick / forecast persistence
   → API response → app-shell and focused UI components
+      → Tonight's Board cards pair each game with its saved forecast snapshot
+      → Scoreboard latest results show captured pregame odds/provider
 
 Daily Vercel Cron
   → GET/POST /api/cron/daily
@@ -35,7 +37,7 @@ Daily Vercel Cron
 - Team and MMA pricing are separate modules, with shared edge / selection primitives.
 - `agents.ts`, `playbook.ts`, `roster.ts` and `health.ts` manage review playbooks and evidence gates.
 - `forecast.ts`, `daily.ts`, `grading.ts` and `ledger-export.ts` handle forecast lifecycle, settlement and reporting.
-- Components consume API payload types from `src/components/types.ts`; do not import server-only modules into client components.
+- Components consume API payload types from `src/components/types.ts`; do not import server-only modules into client components. The War Room joins forecasts by `sport|eventId`; the Scoreboard prefers raw pregame odds snapshots and labels historical no-vig fair-price reconstructions explicitly.
 
 ## Persistence
 

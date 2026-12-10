@@ -420,6 +420,9 @@ test("forecast: every priced game gets a prediction — bet or no bet — and a 
     assert.ok(r.pModel >= 0.5 && r.pModel < 1, `${r.matchup}: ${r.pModel}`);
     assert.equal(r.pick, r.side === "home" ? g.home.name : g.away.name);
     assert.equal(r.matchup, g.matchup);
+    assert.equal(r.homeMl, g.odds?.homeML ?? null, "the exact pregame home moneyline is snapshotted");
+    assert.equal(r.awayMl, g.odds?.awayML ?? null, "the exact pregame away moneyline is snapshotted");
+    assert.equal(r.oddsProvider, g.odds?.homeML != null && g.odds?.awayML != null ? g.odds.provider : null, "the book/provider is retained with the two-sided quote");
     assert.equal(r.outcome, "pending");
     assert.equal(r.slateDate, D);
     assert.equal(r.engineVersion, 5);
@@ -541,7 +544,7 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
   assert.equal((await call(`/api/forecasts?date=${D}`)).status, 400, "no sports");
   assert.equal((await call(`/api/forecasts?date=${D}&sports=curling`)).status, 400, "unknown sports are dropped, leaving none");
 
-  const all = (await (await call(`/api/forecasts?date=${D}&sports=nba,ufc,dwcs`)).json()) as { forecasts: { sport: string; startTime: string; outcome: string; pModel: number }[] };
+  const all = (await (await call(`/api/forecasts?date=${D}&sports=nba,ufc,dwcs`)).json()) as { forecasts: { sport: string; startTime: string; outcome: string; pModel: number; homeML: number | null; awayML: number | null; oddsProvider: string | null }[] };
   const nba = (await (await call(`/api/forecasts?date=${D}&sports=nba`)).json()) as { forecasts: { sport: string }[] };
   assert.ok(all.forecasts.length >= 5);
   assert.ok(nba.forecasts.length >= 2 && nba.forecasts.every((f) => f.sport === "nba"), "filtered by sport");
@@ -557,7 +560,7 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
     overall: { n: number; hits: number; brier: number; nPaired: number; brierModel: number; brierMarket: number; verdict: string };
     bySport: { sport: string; score: { n: number } }[];
     calibration: { n: number }[];
-    recent: unknown[];
+    recent: { side: "home" | "away"; homeML: number | null; awayML: number | null; oddsProvider: string | null; pMarket: number | null }[];
   };
   assert.equal(b.overall.n, rows.length);
   assert.equal(b.overall.hits, rows.filter((r) => r.outcome === "win").length);
@@ -570,6 +573,11 @@ test("forecast API: the day's predictions are filtered and validated, and the sc
   assert.equal(b.pending, 0);
   assert.equal(b.since, D);
   assert.equal(b.recent.length, Math.min(12, rows.length));
+  assert.ok(b.recent.every((r) => r.side === "home" || r.side === "away"), "latest results expose the picked side for market-price orientation");
+  const recentRow = (await db.select().from(forecasts).orderBy(asc(forecasts.id))).at(-1)!;
+  const matchingRecent = b.recent.find((r) => r.homeML === recentRow.homeMl && r.awayML === recentRow.awayMl && r.oddsProvider === recentRow.oddsProvider && r.pMarket === recentRow.pMarket);
+  assert.ok(matchingRecent, "latest results return the original pregame moneyline snapshot when present");
+  assert.ok(all.forecasts.every((f) => f.homeML === null || Number.isFinite(f.homeML)));
   assert.equal(b.overall.verdict, "too early", "a handful of games proves nothing, and it says so");
 }));
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MIN_PAIRED, calibration, scoreForecasts, scoreRows, type ScoredRow } from "../src/lib/forecast";
+import { MIN_PAIRED, calibration, forecastMoneylines, scoreForecasts, scoreRows, type ScoredRow } from "../src/lib/forecast";
 
 const close = (a: number | null, b: number, eps = 1e-9): boolean => a != null && Math.abs(a - b) < eps;
 const row = (pModel: number, pMarket: number | null, win: boolean, sport = "nba"): ScoredRow => ({ sport, pModel, pMarket, outcome: win ? "win" : "loss" });
@@ -121,4 +121,24 @@ test("the scoreboard groups by sport, biggest sample first, and reports the whol
   assert.equal(sb.overall.hits, 9);
   assert.equal(sb.calibration.reduce((s, b) => s + b.n, 0), 15);
   assert.equal(scoreForecasts([]).bySport.length, 0);
+});
+
+
+test("Scoreboard moneylines prefer saved sportsbook quotes and clearly fall back to no-vig historical prices", () => {
+  assert.deepEqual(
+    forecastMoneylines({ side: "home", pMarket: 0.6, homeML: -145, awayML: 125 }),
+    { home: -145, away: 125, source: "book" },
+    "the original two-sided pregame quote takes precedence",
+  );
+  assert.deepEqual(
+    forecastMoneylines({ side: "away", pMarket: 0.6 }),
+    { home: 150, away: -150, source: "fair" },
+    "older rows derive both sides from the stored pick-side market probability",
+  );
+  assert.deepEqual(
+    forecastMoneylines({ side: "home", pMarket: 0.62, homeML: -145, awayML: null }),
+    { home: -163, away: 163, source: "fair" },
+    "a one-sided stored quote is not presented as a two-sided sportsbook snapshot",
+  );
+  assert.equal(forecastMoneylines({ side: "home", pMarket: null }), null, "never invent prices without a market probability");
 });

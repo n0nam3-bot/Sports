@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.5.1",
-  name: "Playbook Lab",
-  built: "2026-12-04",
+  version: "5.6.0",
+  name: "War Room Forecast Cards & Results Odds",
+  built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -44,6 +44,13 @@ export const RELEASE = {
     scoreboard: true,
     dailyForecastJob: true,
     byoAiKeys: true,
+    // infrastructure (5.5.2)
+    mobileZipUpdates: true,
+    // product (5.6.0)
+    warRoomForecastAnalysisCards: true,
+    scoreboardPregameMoneylines: true,
+    forecastOddsProviderSnapshots: true,
+    historicalFairMoneylineFallback: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

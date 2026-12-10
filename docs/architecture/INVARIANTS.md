@@ -34,3 +34,9 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 21. The ZIP extractor may not write `.git/`, `uploads/`, `.github/workflows/`, `.env` secrets, dependency folders, build output, symlinks or unsafe archive paths.
 22. Workflow changes are installed separately using GitHub's web UI. The repo is a Next.js/Vercel application; do not add a GitHub Pages deployment workflow.
 23. Vercel ignored-build logic must fail open (build) if Git history or the path comparison cannot be resolved. Upload-only / docs-only commits may skip; app / dependency / build-config changes must build.
+
+## Forecast history and presentation
+24. A saved forecast is a pregame snapshot keyed by `sport|eventId`. Render it only inside its matching Tonight's Board game card; do not restore a duplicate standalone All Games forecast list.
+25. When a game becomes live or final, fade only pregame-only context. Keep the saved forecast analysis fully readable; it is historical analysis, not a live refresh.
+26. Snapshot both sportsbook moneylines and their provider only when a complete two-sided pregame quote is available. Never present a partial quote as a complete book snapshot, and never backfill a current price into historical rows.
+27. Historical rows without raw two-way quotes may show no-vig fair American equivalents derived from stored picked-side `p_market` and `side`, but the UI must label them as fair-price estimates, not original sportsbook odds.

@@ -190,6 +190,9 @@ async function runBootstrap(): Promise<void> {
         "side" text NOT NULL,
         "p_model" real NOT NULL,
         "p_market" real,
+        "home_ml" integer,
+        "away_ml" integer,
+        "odds_provider" text,
         "note" text DEFAULT '' NOT NULL,
         "run_id" integer,
         "engine_version" integer DEFAULT 5 NOT NULL,
@@ -199,6 +202,15 @@ async function runBootstrap(): Promise<void> {
         "created_at" timestamp with time zone DEFAULT now() NOT NULL,
         "updated_at" timestamp with time zone DEFAULT now() NOT NULL
       )
+    `);
+    await db.execute(sql`
+      ALTER TABLE "forecasts" ADD COLUMN IF NOT EXISTS "home_ml" integer;
+    `);
+    await db.execute(sql`
+      ALTER TABLE "forecasts" ADD COLUMN IF NOT EXISTS "away_ml" integer;
+    `);
+    await db.execute(sql`
+      ALTER TABLE "forecasts" ADD COLUMN IF NOT EXISTS "odds_provider" text;
     `);
     await db.execute(sql`
       CREATE UNIQUE INDEX IF NOT EXISTS "forecasts_game_idx"

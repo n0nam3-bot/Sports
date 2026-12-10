@@ -6,10 +6,10 @@ import {
   Gauge, Loader2, Lock, Play, RefreshCw, ShieldAlert, Siren, Sparkles, Ticket,
   TrendingUp, Users2, XOctagon, Repeat, SlidersHorizontal, Shuffle, ToggleLeft, ToggleRight,
 } from "lucide-react";
-import type { BetC, Discipline, GameC, PredC, RunC, SlateResp } from "./types";
+import type { BetC, Discipline, ForecastC, GameC, PredC, RunC, SlateResp } from "./types";
 import { CategoryChip, Chip, ConfBar, NeonButton, OutcomeChip, Panel, PriceChip, ProbBar, TeamMark, cx, fmtOdds } from "./ui";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import ForecastPanel from "./forecast-panel";
+import { ForecastAnalysis, useForecastRows } from "./forecast-panel";
 import { MARKET_OPTIONS, optionsForSports, type MarketOption } from "@/lib/markets";
 import { DISCIPLINES } from "@/lib/discipline";
 import { fairAmerican } from "@/lib/edge";
@@ -66,6 +66,7 @@ export default function WarRoom(props: {
   onRemoveBet: (predictionId: number) => Promise<void>;
 }) {
   const { slate, activeRun, card } = props;
+  const forecastState = useForecastRows(props.date, props.sports, card?.id ?? 0);
   const consoleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -489,9 +490,6 @@ export default function WarRoom(props: {
         </div>
       )}
 
-      {/* ============ a prediction for every game — bet or no bet ============ */}
-      <ForecastPanel date={props.date} sports={props.sports} card={card} boardCount={slate?.counts.pre ?? null} />
-
       {/* ============ slate board ============ */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -501,6 +499,7 @@ export default function WarRoom(props: {
           </h2>
           {slate && <Chip tone="cyan">{slate.counts.total} games scanned</Chip>}
           {props.slateLoading && <Loader2 className="h-4 w-4 animate-spin text-[#39d5ff]" />}
+          {forecastState.error && <span className="font-mono text-[9px] text-[#ff8296]">forecast data unavailable: {forecastState.error}</span>}
         </div>
 
         {!slate && !props.slateLoading && (
@@ -529,6 +528,8 @@ export default function WarRoom(props: {
             <GameCard
               key={`${g.sport}-${g.eventId}`}
               g={g}
+              forecast={forecastState.byGame.get(`${g.sport}|${g.eventId}`)}
+              card={card}
               excluded={props.excludedEvents.includes(g.eventId)}
               toggleExcluded={() =>
                 props.setExcludedEvents(
@@ -755,10 +756,14 @@ function MarketChip({ m, on, toggle }: { m: MarketOption; on: boolean; toggle: (
 
 function GameCard({
   g,
+  forecast,
+  card,
   excluded,
   toggleExcluded,
 }: {
   g: GameC;
+  forecast?: ForecastC;
+  card: RunC | null;
   excluded: boolean;
   toggleExcluded: () => void;
 }) {
@@ -768,7 +773,7 @@ function GameCard({
   const awayRest = g.rest ? restTag(g.rest.awayDays, g.rest.awayB2B, g.rest.away3in4, g.rest.awayTravel) : null;
 
   return (
-    <Panel className={cx("relative overflow-hidden p-4", dead && "opacity-60 saturate-50")}>
+    <Panel className="relative overflow-hidden p-4">
       {/* header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -792,13 +797,15 @@ function GameCard({
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5f7089]">{etTime(g.startTime)} ET</span>
         ) : g.status === "in" ? (
           <span className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff3d81]">
-            <span className="blink h-1.5 w-1.5 rounded-full bg-[#ff3d81]" /> live — skipped
+            <span className="blink h-1.5 w-1.5 rounded-full bg-[#ff3d81]" /> live
           </span>
         ) : (
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">{g.statusDetail || "final"} — skipped</span>
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">{g.statusDetail || "final"}</span>
         )}
       </div>
 
+      {/* Pregame-only board data fades after kickoff; the saved forecast below remains fully readable. */}
+      <div className={cx(dead && "opacity-55 saturate-50")}>
       {/* teams */}
       <div className="space-y-2.5">
         {[
@@ -931,12 +938,9 @@ function GameCard({
 
       {/* injuries */}
       <InjuryList injuries={g.injuries} />
+      </div>
 
-      {dead && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-gradient-to-t from-[#03050b]/95 to-transparent pb-1.5 pt-6 font-mono text-[9px] font-bold uppercase tracking-[0.26em] text-[#5f7089]">
-          <Gauge className="h-3 w-3" /> cluster conserves compute — no dead-game analysis
-        </div>
-      )}
+      {forecast && <ForecastAnalysis forecast={forecast} card={card} />}
     </Panel>
   );
 }

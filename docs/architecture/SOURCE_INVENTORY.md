@@ -8,7 +8,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/app/api/bets/route.ts` — Personal tracker GET / POST / PATCH / DELETE and CSV export.
 - `src/app/api/cron/daily/route.ts` — Protected daily forecasts and grading; fail-closed.
 - `src/app/api/diag/route.ts` — Runtime diagnostics across DB, ESPN, MMA and LLM providers.
-- `src/app/api/forecasts/route.ts` — Read forecast rows for the requested date.
+- `src/app/api/forecasts/route.ts` — Read forecast rows for the requested date, including original two-sided pregame moneylines and provider when available.
 - `src/app/api/grade/route.ts` — Settle pending plays and grade forecasts.
 - `src/app/api/health/route.ts` — Health probe.
 - `src/app/api/keys/test/route.ts` — Probe visitor-supplied LLM keys.
@@ -16,7 +16,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/app/api/runs/[id]/route.ts` — Fetch a run and picks for UI polling.
 - `src/app/api/runs/public/route.ts` — Legacy public run feed; UI no longer calls its GET path.
 - `src/app/api/runs/route.ts` — List runs and launch a new pipeline run.
-- `src/app/api/scoreboard/route.ts` — Forecast skill / market comparison / calibration.
+- `src/app/api/scoreboard/route.ts` — Forecast skill / market comparison / calibration; latest results include pregame odds snapshots.
 - `src/app/api/setup/route.ts` — Bootstrap schema and seed agent roster.
 - `src/app/api/slate/route.ts` — Fetch game board for selected date / sports.
 - `src/app/api/version/route.ts` — Expose application release and feature marker.
@@ -29,14 +29,14 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/agents-view.tsx` — Agent roster, standing, playbook and history UI.
 - `src/components/app-shell.tsx` — Top-level state, tabs, launch / poll / grade flow and view coordination.
 - `src/components/bet-control.tsx` — Personal bet controls.
-- `src/components/forecast-panel.tsx` — All Games forecast panel.
+- `src/components/forecast-panel.tsx` — `useForecastRows()` loader and compact saved forecast analysis rendered within the matching Tonight's Board card; not a standalone panel.
 - `src/components/keys-modal.tsx` — Visitor AI key / workspace modal.
 - `src/components/keys.ts` — Client key storage / request wrapper helpers.
 - `src/components/ledger-export.tsx` — Ledger text copy control and clipboard fallback.
 - `src/components/ledger.ts` — Pure Ledger / Log classification and counting rules.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
 - `src/components/runs-view.tsx` — Prediction Ledger / Log view and Ledger export action.
-- `src/components/scoreboard-view.tsx` — Scoreboard and admin daily-job action.
+- `src/components/scoreboard-view.tsx` — Scoreboard, latest results with pregame moneylines/provider (or labelled historical fair-price fallback), and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
 - `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays and leans.
@@ -58,7 +58,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/engine.ts` — End-to-end slate, candidate, review, selection, persistence and forecast orchestration.
 - `src/lib/espn.ts` — ESPN site-API fetches and sports payload parsing.
 - `src/lib/fighter-stats.ts` — ESPN core API fighter / bout / post-fight stats.
-- `src/lib/forecast.ts` — Forecast types, Brier score, market comparison and calibration.
+- `src/lib/forecast.ts` — Forecast types, stored-moneyline-first historical odds conversion, Brier score, market comparison and calibration.
 - `src/lib/grading.ts` — Team and MMA wager settlement.
 - `src/lib/health.ts` — Track-record gates and statistical standing.
 - `src/lib/ledger-export.ts` — Ledger text / CSV export with privacy-safe reporting.

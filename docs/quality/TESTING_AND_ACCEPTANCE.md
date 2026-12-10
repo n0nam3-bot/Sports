@@ -31,7 +31,7 @@ These are historical results. Each delivery must report commands actually run in
 - Grading / ledger / reruns: `grading.test.ts`, `ledger.test.ts`, `ledger-export.test.ts`, integration pipeline tests.
 - Schema: `schema-upgrade.test.ts`, `schema-retry.test.ts`.
 - Daily job / secret guard / dates: `daily-job.test.ts`.
-- Forecasts / Scoreboard: `forecast.test.ts` plus pipeline integration coverage.
+- Forecasts / Scoreboard: `forecast.test.ts` plus pipeline integration coverage. Confirm raw two-sided pregame moneylines and provider are saved, migration adds nullable columns to an existing database, exact book prices take priority, the `side` field orients historical no-vig fair fallback correctly, and Latest Results labels the fallback as fair rather than original book odds. Verify a live/final Tonight's Board card keeps its saved forecast visually undimmed while the pregame context is faded.
 - Agent specs / playbook lifecycle: `playbook.test.ts`, `playbooks.integration.test.ts`, `playbooks.pipeline.test.ts`.
 - ESPN parsing: `espn-parse.test.ts` and fake ESPN fixtures.
 
@@ -46,3 +46,14 @@ Before shipping an update-pipeline change:
 - Test Vercel `ignoreCommand` against upload-only, docs-only, app-source, build-config and missing-parent cases.
 - Verify archive paths exactly match the project tree and include complete files.
 - Keep first Actions run, Vercel deploy, live API and phone acceptance marked unverified until actually checked.
+
+## Current test inventory
+
+- The current source tree contains 276 test cases across 21 files. The 2026-12-09 v5.6.0 session added a moneyline-history helper test and extended schema / pipeline integration assertions. This count is an inventory, not a claim that the current suite ran successfully.
+
+## v5.6.0 War Room / Scoreboard acceptance
+
+- Run `npm test`, `npm run typecheck`, `npm run typecheck:tests`, `npx next build` and `npx eslint .` after dependencies can be installed. The current delivery session could not run these commands because dependency installation timed out; do not treat proposed test edits as executed test results.
+- On the phone after deployment, verify the old standalone All Games forecast section is gone; each forecast appears only in the matching Tonight's Board card; the analysis remains readable for live and final games; latest results show away/home odds and provider for new records; historical rows use the no-vig fair label.
+- Verify the database bootstrap against an existing v5.5.x database: it must add `home_ml`, `away_ml`, and `odds_provider` without requiring a manual migration or changing existing rows.
+- Live Vercel deployment, database migration and phone acceptance remain pending until observed.

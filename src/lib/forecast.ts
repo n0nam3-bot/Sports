@@ -10,6 +10,8 @@
  * also compared with the market's probability on the SAME games, with a standard error on the difference.
  */
 
+import { fairAmerican } from "./edge";
+
 export interface GameForecast {
   eventId: string;
   sport: string;
@@ -23,8 +25,36 @@ export interface GameForecast {
   pModel: number;
   /** the vig-free market's P(pick wins); below 0.5 when the market favours the other side; null with no posted moneyline */
   pMarket: number | null;
+  /** Original pregame sportsbook moneylines and provider, null when no two-way quote was available. */
+  homeML: number | null;
+  awayML: number | null;
+  oddsProvider: string | null;
   /** one line of why */
   note: string;
+}
+
+export interface ForecastMoneylines {
+  home: number;
+  away: number;
+  source: "book" | "fair";
+}
+
+/**
+ * Moneylines for a graded forecast. Prefer the exact pregame sportsbook snapshot; older rows did not
+ * save raw prices, so fall back to the no-vig probabilities already stored for the forecast's picked side.
+ */
+export function forecastMoneylines(input: {
+  side: "home" | "away";
+  pMarket: number | null;
+  homeML?: number | null;
+  awayML?: number | null;
+}): ForecastMoneylines | null {
+  if (input.homeML != null && input.awayML != null) {
+    return { home: input.homeML, away: input.awayML, source: "book" };
+  }
+  if (input.pMarket == null || !Number.isFinite(input.pMarket) || input.pMarket <= 0 || input.pMarket >= 1) return null;
+  const pHome = input.side === "home" ? input.pMarket : 1 - input.pMarket;
+  return { home: fairAmerican(pHome), away: fairAmerican(1 - pHome), source: "fair" };
 }
 
 /** A graded forecast, as the scoreboard reads it. `win` means the PICK won. */

@@ -14,10 +14,10 @@ NEONSLIP is a sports-betting intelligence application that prices sports slates 
 - **Risk discipline:** fractional Kelly, caps, correlation checks and sport / market-specific selection constraints remain in force.
 
 ## Primary surfaces
-- War Room: slate setup, run controls, funnel, plays, leans and forecasts.
+- War Room: slate setup, run controls, funnel, plays, leans and the saved forecast analysis inside each matching Tonight's Board game card. The forecast snapshot stays readable after kickoff; stale pregame context fades separately.
 - Prediction Ledger: released plays and Ledger / Log separation.
 - Agent Roster: bounded reviewers, playbooks, standing, lifecycle and audit history.
-- Scoreboard: forecast grading, Brier score, market comparison and calibration.
+- Scoreboard: forecast grading, Brier score, market comparison, calibration and both sides' pregame moneylines in Latest Results. New rows use the saved two-sided odds/provider snapshot; older rows show explicitly labelled no-vig fair odds when reconstructable.
 - My Bets: owner's personal wager tracker, separate from model-released plays.
 
 ## Product truth

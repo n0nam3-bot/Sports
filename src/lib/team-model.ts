@@ -455,6 +455,9 @@ export function forecastTeam(g: GameInfo, intel: GameIntel): GameForecast | null
     pick: home ? g.home.name : g.away.name,
     pModel: home ? pHome : 1 - pHome,
     pMarket: home ? pMktHome : 1 - pMktHome,
+    homeML: g.odds?.homeML ?? null,
+    awayML: g.odds?.awayML ?? null,
+    oddsProvider: g.odds?.homeML != null && g.odds?.awayML != null ? g.odds.provider : null,
     note: adjTxt(intel),
   };
 }

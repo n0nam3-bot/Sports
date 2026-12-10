@@ -163,6 +163,9 @@ export function forecastBout(g: GameInfo): GameForecast | null {
     pick: home ? g.home.name : g.away.name,
     pModel: home ? pHome : 1 - pHome,
     pMarket: pMktHome == null ? null : home ? pMktHome : 1 - pMktHome,
+    homeML: real?.homeML ?? null,
+    awayML: real?.awayML ?? null,
+    oddsProvider: real?.provider ?? null,
     note: m.statsUsed ? "ESPN career stats + records" : "records only (ESPN fighter stats unavailable)",
   };
 }

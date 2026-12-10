@@ -174,6 +174,10 @@ export interface ForecastC {
   pModel: number;
   /** the market's P(pick wins); below 0.5 when it favours the other side; null with no posted moneyline */
   pMarket: number | null;
+  /** exact pregame sportsbook snapshot when available */
+  homeML: number | null;
+  awayML: number | null;
+  oddsProvider: string | null;
   note: string;
   /** pending | win | loss | void — win = the PICK won */
   outcome: string;
@@ -194,8 +198,12 @@ export interface ScoreboardC extends Scoreboard {
     sport: string;
     matchup: string;
     pick: string;
+    side: "home" | "away";
     pModel: number;
     pMarket: number | null;
+    homeML: number | null;
+    awayML: number | null;
+    oddsProvider: string | null;
     outcome: string;
     finalScore: string | null;
   }[];
