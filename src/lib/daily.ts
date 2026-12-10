@@ -15,7 +15,7 @@
 import { SPORT_PATHS, mapLimit } from "./espn";
 import { cachedSlate, gradeForecasts, gradePending, storeForecasts } from "./engine";
 import { readGame } from "./team-model";
-
+import { storePregameSnapshots } from "./pregame-snapshot-store";
 export interface DailyJobOptions {
   /** slate dates (YYYY-MM-DD, Eastern); default today and tomorrow */
   dates?: string[];
@@ -28,7 +28,6 @@ export interface DailyJobOptions {
   /** for tests */
   now?: Date;
 }
-
 export interface DailyJobResult {
   ok: true;
   startedAt: string;
@@ -48,12 +47,10 @@ export interface DailyJobResult {
         forecasts: { graded: number; wins: number; losses: number; voided: number } | null;
       };
 }
-
 /** The Eastern-time calendar date (YYYY-MM-DD) of an instant — the slate's own convention. */
 export function etDate(d: Date): string {
   return d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
-
 /**
  * The slate dates a daily run covers: today (Eastern) and the following days. Added as calendar days on the
  * date string, never as 24-hour steps, so a daylight-saving change cannot repeat or skip a date.
@@ -63,10 +60,8 @@ export function dailyDates(now: Date, days = 2): string[] {
   const [y, m, d] = etDate(now).split("-").map(Number);
   return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
 }
-
 const MIN_SLICE_MS = 4_000;
 const GRADING_RESERVE_MS = 8_000;
-
 /** Resolve to null if `p` has not settled within `ms` or fails (the work itself carries on; it is idempotent). */
 function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return new Promise<T | null>((resolve) => {
@@ -83,7 +78,6 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
     );
   });
 }
-
 export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobResult> {
   const started = Date.now();
   const dates = opts.dates ?? dailyDates(opts.now ?? new Date());
@@ -91,7 +85,6 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
   const sports = (opts.sports ?? [...known]).filter((s) => known.has(s));
   const grade = opts.grade !== false;
   const deadline = started + (opts.budgetMs ?? 50_000);
-
   // UFC and DWCS share one ESPN card feed, so they are loaded together; every other sport on its own, which also
   // means one sport's outage cannot take the rest down (a scoreboard failure aborts its whole call).
   const groups: string[][] = [];
@@ -99,11 +92,9 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
     if (s === "dwcs" && sports.includes("ufc")) continue;
     groups.push(s === "ufc" && sports.includes("dwcs") ? ["ufc", "dwcs"] : [s]);
   }
-
   const slates: DailyJobResult["slates"] = [];
   const skipped: DailyJobResult["skipped"] = [];
   let stored = 0;
-
   for (const date of dates) {
     await mapLimit(groups, 3, async (group) => {
       const left = deadline - Date.now() - (grade ? GRADING_RESERVE_MS : 0);
@@ -114,6 +105,12 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
       try {
         const { games, degraded } = await cachedSlate(date, group, { budgetMs: Math.min(15_000, left), maxInjuryLookups: 120 });
         const pre = games.filter((g) => g.status === "pre");
+        // Keep forecast collection independent: a snapshot DB failure is logged but must not discard forecasts.
+        try {
+          await storePregameSnapshots(date, group, pre);
+        } catch (snapshotError) {
+          console.warn("[daily] pregame market snapshot persistence unavailable", { date, sports: group, snapshotError });
+        }
         const intels = pre.filter((g) => !g.combat).map((g) => ({ g, intel: readGame(g) }));
         const n = await storeForecasts(null, date, pre, intels);
         stored += n;
@@ -126,7 +123,6 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
   const order = (a: { date: string; sports: string[] }, b: { date: string; sports: string[] }) => a.date.localeCompare(b.date) || a.sports[0].localeCompare(b.sports[0]);
   slates.sort(order);
   skipped.sort(order);
-
   // The ESPN client swallows a failed request and returns an empty board, so "ESPN is down" and "no games today"
   // look identical per sport. Across several sports, zero games on today's date is almost surely an outage.
   const warnings: string[] = [];
@@ -135,7 +131,6 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
     warnings.push(`no games found for any sport on ${dates[0]} — if that is unexpected, ESPN may be unreachable (check /api/diag)`);
   }
   if (skipped.length) warnings.push(`${skipped.length} slate load${skipped.length === 1 ? "" : "s"} skipped (see "skipped")`);
-
   // Grading is idempotent and writes row by row, so giving up on it when time is short loses nothing — the next
   // run (or a tap on "sync & grade") picks up where it stopped.
   let graded: DailyJobResult["graded"] = null;
@@ -152,6 +147,5 @@ export async function runDailyJob(opts: DailyJobOptions = {}): Promise<DailyJobR
       );
     }
   }
-
   return { ok: true, startedAt: new Date(started).toISOString(), elapsedMs: Date.now() - started, dates, slates, skipped, warnings, forecastsStored: stored, graded };
 }

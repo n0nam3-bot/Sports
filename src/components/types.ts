@@ -2,6 +2,7 @@
 // type-only imports from lib/forecast and lib/daily (erased at build; no runtime code) so the Scoreboard's types cannot drift.
 import type { DailyJobResult } from "@/lib/daily";
 import type { Scoreboard } from "@/lib/forecast";
+import type { MoneylineBetSummary } from "@/lib/scoreboard-bets";
 
 export type DailyJobC = DailyJobResult;
 
@@ -188,6 +189,8 @@ export interface ForecastC {
 
 /** GET /api/scoreboard — the scoring types come straight from lib/forecast, so they cannot drift from the server. */
 export interface ScoreboardC extends Scoreboard {
+  /** Aggregate positive-unit team moneyline and fight-winner Ledger results; excludes private My Bets entries. */
+  moneylineBets: MoneylineBetSummary;
   asOf: string;
   /** earliest game in the scored window */
   since: string | null;

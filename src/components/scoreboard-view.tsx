@@ -11,12 +11,6 @@ import { Chip, Panel, cx } from "./ui";
 const pc = (x: number | null, d = 1): string => (x == null ? "—" : `${(x * 100).toFixed(d)}%`);
 const br = (x: number | null): string => (x == null ? "—" : x.toFixed(3));
 const signed = (x: number | null): string => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(3)}`);
-const ppGap = (actual: number | null, predicted: number | null): string => {
-  if (actual == null || predicted == null) return "—";
-  const gap = (actual - predicted) * 100;
-  return `${gap >= 0 ? "+" : "−"}${Math.abs(gap).toFixed(1)} pp`;
-};
-
 const VERDICT: Record<Verdict, { tone: string; title: string }> = {
   "too early": { tone: "slate", title: "Too early to tell" },
   "no market to compare": { tone: "slate", title: "No market to compare" },
@@ -24,6 +18,7 @@ const VERDICT: Record<Verdict, { tone: string; title: string }> = {
   "trails the market": { tone: "red", title: "Trails the market" },
   "no clear difference": { tone: "amber", title: "No clear difference yet" },
 };
+type ScoreboardWithBets = ScoreboardC;
 
 /** The one-paragraph, plain-English reading of a score — never claims more than the numbers support. */
 function reading(s: Score): string {
@@ -54,9 +49,21 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   );
 }
 
+function moneylineRecord(bets: MoneylineBetSummary): string {
+  return bets.decided ? `${bets.wins}–${bets.losses}` : "—";
+}
+
+function moneylineRecordDetail(bets: MoneylineBetSummary): string {
+  const parts = [`${pc(bets.hitRate, 0)} hit rate`, `${bets.decided} decided`];
+  if (bets.pending) parts.push(`${bets.pending} pending`);
+  if (bets.pushes) parts.push(`${bets.pushes} push${bets.pushes === 1 ? "" : "es"}`);
+  if (bets.voids) parts.push(`${bets.voids} void`);
+  return parts.join(" · ");
+}
+
 export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean }) {
   const [reload, setReload] = useState(0);
-  // the admin's "run it now" button (the scheduled job does the same thing once a day)
+  // The admin's "run it now" button (the scheduled job does the same thing once a day).
   const [job, setJob] = useState<{ running: boolean; result: DailyJobC | null; error: string | null }>({ running: false, result: null, error: null });
   const runJob = async () => {
     setJob({ running: true, result: null, error: null });
@@ -65,21 +72,20 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
       const j = await r.json();
       if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`);
       setJob({ running: false, result: j as DailyJobC, error: null });
-      setReload((n) => n + 1); // refresh the numbers underneath
+      setReload((n) => n + 1);
     } catch (e) {
       setJob({ running: false, result: null, error: e instanceof Error ? e.message : "the job failed" });
     }
   };
-  // null = nothing loaded yet. On a refresh the old numbers stay on screen until the new ones arrive.
-  const [state, setState] = useState<{ data: ScoreboardC | null; error: string | null } | null>(null);
-
+  // Null = nothing loaded yet. On refresh the old numbers stay on screen until the new ones arrive.
+  const [state, setState] = useState<{ data: ScoreboardWithBets | null; error: string | null } | null>(null);
   useEffect(() => {
     let alive = true;
     fetch("/api/scoreboard")
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`);
-        return j as ScoreboardC;
+        return j as ScoreboardWithBets;
       })
       .then((data) => {
         if (alive) setState({ data, error: null });
@@ -96,6 +102,7 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
   const o = sb?.overall;
   const v = o ? VERDICT[o.verdict] : null;
   const marginOfError = o?.edgeSe != null ? 1.96 * o.edgeSe : null;
+  const bets = sb?.moneylineBets;
 
   return (
     <div className="space-y-5">
@@ -104,7 +111,8 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
         <h2 className="font-display text-2xl font-bold uppercase tracking-tight title-stroke">
           Scoreboard <span className="text-[#39d5ff]">{"//"} how good are the forecasts?</span>
         </h2>
-        {sb && <Chip tone="cyan">{sb.overall.n} graded</Chip>}
+        {sb && <Chip tone="cyan">{sb.overall.n} graded forecasts</Chip>}
+        {bets && bets.decided > 0 && <Chip tone="violet">{bets.wins}–{bets.losses} ML BETs</Chip>}
         {sb && sb.pending > 0 && <Chip tone="slate">{sb.pending} waiting on their game</Chip>}
         {sb?.lastForecastAt && (
           <Chip tone="slate">
@@ -118,14 +126,12 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
           <RefreshCw className="h-3 w-3" /> refresh
         </button>
       </div>
-
       <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-[#5f7089]">
         Every game gets a forecast — our win probability next to the market&apos;s — and every one is graded once the game ends, bet or no bet.
         Winning a lot is not the same as being good: backing the favourite wins often too. The real question is whether our probabilities beat the{" "}
         <b className="text-[#8fa3bd]">market&apos;s own</b> on the same games, because the market&apos;s price is the best free forecast there is.
         Scores use <b className="text-[#8fa3bd]">Brier</b>: 0 is perfect, 0.250 is a coin flip every time, lower is better.
       </p>
-
       {isAdmin && (
         <Panel className="space-y-2 p-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -159,45 +165,37 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
           )}
         </Panel>
       )}
-
       {!state && <Panel className="p-8 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-[#5f7089]">loading the scoreboard…</Panel>}
       {state?.error && <Panel className="p-5 font-mono text-[11px] text-[#ff4757]">couldn&apos;t load the scoreboard — {state.error}</Panel>}
-
       {sb && o && v && o.n === 0 && (
-        <Panel className="space-y-2 p-8 text-center font-mono text-[11px] leading-relaxed text-[#5f7089]">
-          <div className="uppercase tracking-[0.2em]">nothing graded yet</div>
-          <div>
-            Run the cluster in the War Room — every game it can price gets a forecast. After the games finish, tap <b className="text-[#8fa3bd]">sync &amp; grade</b>{" "}
-            (Ledger or My Bets) and the results land here.{sb.pending > 0 ? ` ${sb.pending} forecast${sb.pending === 1 ? " is" : "s are"} waiting on their games right now.` : ""}
-          </div>
-        </Panel>
+        <>
+          <Panel className="space-y-2 p-8 text-center font-mono text-[11px] leading-relaxed text-[#5f7089]">
+            <div className="uppercase tracking-[0.2em]">nothing graded yet</div>
+            <div>
+              Run the cluster in the War Room — every game it can price gets a forecast. After the games finish, tap <b className="text-[#8fa3bd]">sync &amp; grade</b>{" "}
+              (Ledger or My Bets) and the results land here.{sb.pending > 0 ? ` ${sb.pending} forecast${sb.pending === 1 ? " is" : "s are"} waiting on their games right now.` : ""}
+            </div>
+          </Panel>
+          {bets && bets.decided > 0 && (
+            <Stat label="Settled moneyline BET record" value={moneylineRecord(bets)} sub={moneylineRecordDetail(bets)} />
+          )}
+        </>
       )}
-
       {sb && o && v && o.n > 0 && (
         <>
           <Panel className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3">
-              <Chip tone={v.tone} className="text-[11px]">
-                {v.title}
-              </Chip>
+              <Chip tone={v.tone} className="text-[11px]">{v.title}</Chip>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5f7089]">
-                {o.n} graded{sb.since ? ` · since ${sb.since}` : ""} · {o.nPaired} with a market price
+                {o.n} graded forecasts{sb.since ? ` · since ${sb.since}` : ""} · {o.nPaired} with a market price
               </span>
             </div>
             <p className="font-mono text-[12px] leading-relaxed text-[#b9c8dc]">{reading(o)}</p>
           </Panel>
-
           <div className="flex flex-wrap gap-2">
-            <Stat
-              label="ML pick hit rate"
-              value={pc(o.hitRate)}
-              sub={`${o.hits} of ${o.n} selected teams/fighters won`}
-            />
-            <Stat
-              label="Avg stated ML chance"
-              value={pc(o.avgP)}
-              sub="average win probability assigned to our selected side"
-            />
+            <Stat label="ML forecast hit rate" value={pc(o.hitRate)} sub={`${o.hits} of ${o.n} selected teams/fighters won`} />
+            <Stat label="Avg stated ML chance" value={pc(o.avgP)} sub="average win probability assigned to our selected side" />
+            <Stat label="Moneyline BET record" value={bets ? moneylineRecord(bets) : "—"} sub={bets ? moneylineRecordDetail(bets) : "settled Ledger moneyline picks"} tone="text-[#c4a2ff]" />
             <Stat label="Our Brier" value={br(o.brier)} sub="coin flip = 0.250 · lower is better" />
             <Stat
               label="Us vs market (Brier)"
@@ -215,66 +213,77 @@ export default function ScoreboardView({ isAdmin = false }: { isAdmin?: boolean 
               sub={o.disagreed ? `we backed the other side and were right ${o.disagreedRight} of ${o.disagreed} (${pc(o.disagreedRight / o.disagreed, 0)})` : "we always agreed on the favourite"}
             />
           </div>
-
-          <div className="space-y-1.5">
-            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Moneyline forecast record by sport</h3>
-            <p className="font-mono text-[10px] leading-relaxed text-[#5f7089]">
-              Each row compares the average win chance assigned to our selected team/fighter with the actual ML hit rate. Actual − call is descriptive calibration, not proof of skill; small samples can swing sharply.
-            </p>
-            <Panel className="grid gap-3 p-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Forecast accuracy by sport</h3>
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[9px] uppercase tracking-[0.12em] text-[#71839c]">
+                <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#ffb020]" /> Avg call</span>
+                <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#39d5ff]" /> Actually won</span>
+              </div>
+            </div>
+            <Panel className="divide-y divide-white/6">
               {sb.bySport.map(({ sport, score: s }) => (
-                <div key={sport} className="rounded border border-white/8 bg-white/[0.025] p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-display text-[15px] font-bold uppercase text-[#d7e3f0]">{sport}</span>
-                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5f7089]">{s.n} ML forecast{s.n === 1 ? "" : "s"}</span>
+                <div key={sport} className="grid grid-cols-[3.6rem_minmax(0,1fr)_5.6rem] items-center gap-3 px-3 py-2.5 font-mono text-[10px] sm:grid-cols-[4.5rem_minmax(0,1fr)_6.5rem] sm:px-4">
+                  <div className="min-w-0">
+                    <div className="font-bold uppercase text-[#d7e3f0]">{sport}</div>
+                    <div className="text-[9px] text-[#5f7089]">{s.n} games</div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">avg call</div>
-                      <div className="font-mono text-[16px] font-bold text-[#39d5ff]">{pc(s.avgP, 0)}</div>
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="h-1.5 overflow-hidden rounded-sm bg-white/[0.06]" title={`average call ${pc(s.avgP, 0)}`}>
+                      <div className="h-full rounded-sm bg-[#ffb020]" style={{ width: `${(s.avgP ?? 0) * 100}%` }} />
                     </div>
-                    <div>
-                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">correct</div>
-                      <div className="font-mono text-[16px] font-bold text-[#37ff8b]">{pc(s.hitRate, 0)}</div>
-                    </div>
-                    <div title="Actual ML hit rate minus average stated win probability">
-                      <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089]">actual − call</div>
-                      <div className="font-mono text-[16px] font-bold text-[#b9c8dc]">{ppGap(s.hitRate, s.avgP)}</div>
+                    <div className="h-1.5 overflow-hidden rounded-sm bg-white/[0.06]" title={`selected side won ${pc(s.hitRate, 0)}`}>
+                      <div className="h-full rounded-sm bg-[#39d5ff]/80" style={{ width: `${(s.hitRate ?? 0) * 100}%` }} />
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/6 pt-2">
-                    <span className="font-mono text-[9px] text-[#71839c]">Brier {br(s.brier)} · vs market {s.nPaired ? signed(s.edge) : "—"}</span>
-                    <Chip tone={VERDICT[s.verdict].tone}>{VERDICT[s.verdict].title}</Chip>
+                  <div className="text-right leading-relaxed">
+                    <div className="text-[#ffb020]">{pc(s.avgP, 0)} call</div>
+                    <div className="text-[#39d5ff]">{pc(s.hitRate, 0)} won</div>
                   </div>
                 </div>
               ))}
             </Panel>
+            <p className="px-1 font-mono text-[9px] leading-relaxed text-[#5f7089]">
+              Forecasts only; this compact comparison is not a betting record. Small sport samples can swing sharply.
+            </p>
           </div>
-
           <div className="space-y-2">
             <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Do our percentages mean what they say?</h3>
             <p className="font-mono text-[10px] leading-relaxed text-[#5f7089]">
-              Of the games where we said about 60%, about 60% should have been won. The bar is how often the pick actually won; the tick is what we said. Bands
-              with under 10 games are mostly noise.
+              Forecasts include every graded game, whether we bet or not. The purple bars show the settled team moneyline and fight-winner BETs released from the Ledger in the same probability band. The amber tick is what we said; the cyan bar is how often the forecast won. Bands with under 10 results are mostly noise.
             </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#71839c]">
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#39d5ff]" /> All forecasts</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] bg-[#ffb020]" /> Stated probability</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c4a2ff]" /> Actual BETs</span>
+            </div>
             <Panel className="divide-y divide-white/6">
-              {sb.calibration.map((b) => (
-                <div key={b.lo} className={cx("grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-3 px-4 py-2 font-mono text-[11px]", b.n < 10 && "opacity-50")}>
-                  <span className="text-[#8fa3bd]">
-                    {Math.round(b.lo * 100)}–{Math.round(b.hi * 100)}%
-                  </span>
-                  <div className="relative h-2 rounded-sm bg-white/[0.06]" title={`we said ${pc(b.predicted, 0)}, the pick won ${pc(b.actual, 0)}`}>
-                    <div className="absolute inset-y-0 left-0 rounded-sm bg-[#39d5ff]/70" style={{ width: `${b.actual * 100}%` }} />
-                    <div className="absolute -inset-y-1 w-[2px] bg-[#ffb020]" style={{ left: `${b.predicted * 100}%` }} />
+              {sb.calibration.map((b) => {
+                const betBin = bets?.calibration.find((candidate) => Math.abs(candidate.lo - b.lo) < 0.000001);
+                return (
+                  <div key={b.lo} className={cx("grid grid-cols-[4.1rem_minmax(0,1fr)_6.6rem] items-center gap-3 px-3 py-2.5 font-mono text-[10px] sm:grid-cols-[4.5rem_minmax(0,1fr)_7.5rem] sm:px-4", b.n < 10 && "opacity-70")}>
+                    <span className="text-[#8fa3bd]">{Math.round(b.lo * 100)}–{Math.round(b.hi * 100)}%</span>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="relative h-2 rounded-sm bg-white/[0.06]" title={`forecasts: we said ${pc(b.predicted, 0)}, the pick won ${pc(b.actual, 0)}`}>
+                        <div className="absolute inset-y-0 left-0 rounded-sm bg-[#39d5ff]/75" style={{ width: `${(b.actual ?? 0) * 100}%` }} />
+                        <div className="absolute -inset-y-1 w-[2px] bg-[#ffb020]" style={{ left: `${b.predicted * 100}%` }} />
+                      </div>
+                      <div className="relative h-1.5 rounded-sm bg-white/[0.06]" title={betBin?.n ? `moneyline BETs: ${pc(betBin.actual, 0)} of ${betBin.n} won` : "no settled moneyline BETs in this band"}>
+                        {betBin?.actual != null && <div className="absolute inset-y-0 left-0 rounded-sm bg-[#c4a2ff]" style={{ width: `${betBin.actual * 100}%` }} />}
+                      </div>
+                    </div>
+                    <div className="text-right leading-relaxed">
+                      <div className="text-[#b9c8dc]">{pc(b.actual, 0)} <span className="text-[#5f7089]">of {b.n}</span></div>
+                      <div className="text-[#c4a2ff]">{betBin?.n ? `${pc(betBin.actual, 0)} of ${betBin.n} BETs` : "no BETs"}</div>
+                    </div>
                   </div>
-                  <span className="text-right text-[#b9c8dc]">
-                    {pc(b.actual, 0)} <span className="text-[#5f7089]">of {b.n}</span>
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </Panel>
+            <p className="px-1 font-mono text-[9px] leading-relaxed text-[#5f7089]">
+              Overall BET W–L includes every settled positive-unit team moneyline or fight-winner Ledger pick. The purple band comparison only includes those BETs that also have a saved model probability; pushes, voids and pending picks are excluded from win rates.
+            </p>
           </div>
-
           {sb.recent.length > 0 && (
             <div className="space-y-2">
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8fa3bd]">Latest results</h3>

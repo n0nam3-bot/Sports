@@ -36,7 +36,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/ledger.ts` — Pure Ledger / Log classification, counting, and non-destructive slate-date grouping rules.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
 - `src/components/runs-view.tsx` — Prediction Ledger / Log view grouped by slate date; each independent run remains separate, and carried Log picks are labelled reference-only.
-- `src/components/scoreboard-view.tsx` — Scoreboard with overall / per-sport ML confidence vs hit rate, Brier / market comparison, latest results with pregame moneylines and admin daily-job action.
+- `src/components/scoreboard-view.tsx` — Scoreboard with forecast calibration, compact per-sport forecast rows, separate settled moneyline BET W-L / calibration overlay, Brier / market comparison and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
 - `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays / leans, and per-game frozen pregame ML / spread / total / team totals plus saved analysis in Tonight's Board.
@@ -52,14 +52,17 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
 - `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
 - `src/lib/combat.ts` — Shared fighter-strength helper.
-- `src/lib/daily.ts` — Daily forecast / grade job and ET date handling.
+- `src/lib/daily.ts` — Daily forecast / grade job, ET date handling and pregame snapshot capture for unattended upcoming slates.
 - `src/lib/discipline.ts` — Strict / Standard / Loose selection configuration.
 - `src/lib/edge.ts` — De-vig, EV, Kelly, probability and stake math.
 - `src/lib/engine.ts` — End-to-end slate, candidate, review, selection, persistence and forecast orchestration.
 - `src/lib/espn.ts` — ESPN site-API fetches and sports payload parsing.
 - `src/lib/fighter-stats.ts` — ESPN core API fighter / bout / post-fight stats.
 - `src/lib/forecast.ts` — Forecast types, historical moneyline conversion, Brier score, market comparison and calibration.
-- `src/lib/pregame-odds.ts` — Full market snapshot validation, completeness comparison and pregame / saved / legacy fallback selection.
+- `src/lib/pregame-odds.ts` — Pregame market presence / coverage and pregame / saved / legacy fallback selection.
+- `src/lib/pregame-snapshot.ts` — Field-by-field odds merge, combat snapshot preservation and backward-compatible JSON payload helpers.
+- `src/lib/pregame-snapshot-store.ts` — Shared persistence writer used by `/api/slate` and the daily job.
+- `src/lib/scoreboard-bets.ts` — Pure settled moneyline / fight-winner Ledger BET aggregation, deduplication and calibration bins.
 - `src/lib/grading.ts` — Team and MMA wager settlement.
 - `src/lib/health.ts` — Track-record gates and statistical standing.
 - `src/lib/ledger-export.ts` — Ledger text / CSV export with privacy-safe reporting.
@@ -79,7 +82,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. Tests must be kept aligned with behaviour and source paths.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The current inventory contains 24 test files and 311 `test()` declarations. Tests must be kept aligned with behaviour and source paths.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
@@ -88,6 +91,8 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/fake-espn.ts`
 - `tests/forecast.test.ts` — forecast scoring, exact/fair moneyline conversion, and moneyline snapshot display rules.
 - `tests/pregame-odds.test.ts` — full-market snapshot selection, coverage preservation, and no live-price substitution.
+- `tests/pregame-snapshot.test.ts` — odds/combat field retention, partial-feed merge and legacy snapshot compatibility.
+- `tests/scoreboard-bets.test.ts` — positive-stake market filtering, Ledger deduplication, settled W-L and BET calibration.
 - `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), and single-open date toggle.
 - `tests/schema-upgrade.test.ts` — verifies full pregame snapshot table bootstrap and JSONB persistence.
 - `tests/grading.test.ts`

@@ -49,7 +49,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The current source tree contains 303 `test()` declarations across 22 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
+- The current source tree contains 311 `test()` declarations across 24 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -77,3 +77,15 @@ Before shipping an update-pipeline change:
 - Scoreboard top-level and per-sport cards show average stated ML probability, ML hit rate, sample count and actual-minus-call pp gap; Brier and market comparison remain visible. Small samples are explicitly described as descriptive, not proof. Latest results identify each selected team/fighter and its ML probability.
 - Automated checks added: `tests/pregame-odds.test.ts`, extended `tests/ledger.test.ts`, `tests/forecast.test.ts`, and `tests/schema-upgrade.test.ts`. In this preparation environment, 29 dependency-free forecast / odds / Ledger tests and TypeScript transpile syntax ran successfully. PGlite schema upgrade, full app suite, app/test typechecks, Next build and ESLint were not run because `node_modules` is absent.
 - Owner phone acceptance is required after deployment; database snapshot creation is lazy on first `/api/slate` request through `ensureSchema()`.
+
+
+## v5.8.1 Pregame Market Recovery + BET Calibration acceptance
+
+- Verify both `GET /api/slate` and the scheduled/manual daily job call the shared snapshot writer while events are pregame. Confirm snapshots are keyed by date, sport and event ID; the daily capture path must work without a visitor opening the War Room.
+- On the same pregame event, verify sportsbook provider, spread / spread juice, both moneyline sides, total / over-under prices, both team totals and the derived-team-total flag persist. A later partial feed must not erase any known populated field.
+- For UFC / DWCS / PFL, verify saved `combat` values include scheduled rounds, finish / decision probabilities, expected rounds and round-total projections. Confirm a live/final `/api/slate` response restores the frozen values from `__pregameCombat` while current live odds are never labelled pregame.
+- Existing v5.8.0 snapshot rows remain readable; no schema change is required for `__pregameCombat`. Games already live before any pregame capture remain unavailable for markets never previously stored.
+- Scoreboard total moneyline BET W-L includes only positive-unit public Ledger `predictions` in `moneyline` or `fight_ml`, deduplicated by `dedupeKey`. Confirm zero-unit leans, spreads/totals/props, duplicate carried rows and personal `user_bets` do not count. Pending, push and void rows are displayed separately and excluded from hit-rate denominator.
+- Scoreboard forecast calibration still counts every graded forecast regardless of betting status. Purple BET calibration bars count only settled W/L moneyline bets with valid saved `modelProb`; amber is stated probability and cyan is forecast actual. Samples under 10 remain explicitly cautionary.
+- Sport summary uses compact rows comparing mean stated probability with actual forecast hit rate and sample size, not the old large per-sport cards.
+- Focused source tests: `tests/pregame-snapshot.test.ts` and `tests/scoreboard-bets.test.ts`; full project tests / typechecks / build / lint and live Neon/Vercel/phone acceptance must be recorded separately.

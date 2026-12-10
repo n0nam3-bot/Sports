@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.8.0",
-  name: "Full Pregame Markets + ML Scoreboard",
+  version: "5.8.1",
+  name: "Pregame Market Recovery + BET Calibration",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -60,6 +60,12 @@ export const RELEASE = {
     savedSpreadTotalAndTeamTotals: true,
     singleOpenLedgerDateAccordion: true,
     scoreboardMlConfidenceBySport: true,
+    // product (5.8.1)
+    pregameCombatMarketSnapshots: true,
+    dailyJobPregameMarketCapture: true,
+    scoreboardSettledMoneylineBetRecord: true,
+    scoreboardBetCalibrationBands: true,
+    compactSportForecastAccuracy: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

@@ -1,12 +1,10 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
-import { db } from "@/db";
-import { pregameOddsSnapshots } from "@/db/schema";
 import { cachedSlate } from "@/lib/engine";
 import { configuredProviders, keysFromRequest, llmEnabledFromRequest } from "@/lib/llm";
 import { SPORT_PATHS } from "@/lib/espn";
-import { hasPregameMarket, pregameOddsCoverage, selectPregameOdds } from "@/lib/pregame-odds";
-import { ensureSchema } from "@/lib/schema";
+import { selectPregameOdds } from "@/lib/pregame-odds";
+import { readPregameCombat } from "@/lib/pregame-snapshot";
+import { storePregameSnapshots } from "@/lib/pregame-snapshot-store";
 
 export const dynamic = "force-dynamic";
 // Hobby-tier functions default to 10s; the slate needs room to enrich.
@@ -19,65 +17,41 @@ export async function GET(req: NextRequest) {
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter((s) => SPORT_PATHS[s]);
-
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return Response.json({ error: "invalid date (expected YYYY-MM-DD)" }, { status: 400 });
   }
   if (!sports.length) {
     return Response.json({ error: "select at least one sport" }, { status: 400 });
   }
-
   try {
     const { games, degraded } = await cachedSlate(date, sports);
-    let snapshots: (typeof pregameOddsSnapshots.$inferSelect)[] = [];
+    let snapshots: Awaited<ReturnType<typeof storePregameSnapshots>> = [];
     try {
-      await ensureSchema();
-      const where = and(eq(pregameOddsSnapshots.slateDate, date), inArray(pregameOddsSnapshots.sport, sports));
-      const existing = await db.select().from(pregameOddsSnapshots).where(where);
-      const existingByGame = new Map(existing.map((row) => [`${row.sport}|${row.eventId}`, row]));
-      const toSave = games.filter((game) => {
-        if (game.status !== "pre" || !hasPregameMarket(game.odds)) return false;
-        const previous = existingByGame.get(`${game.sport}|${game.eventId}`);
-        return !previous || pregameOddsCoverage(game.odds) >= pregameOddsCoverage(previous.odds);
-      });
-      if (toSave.length) {
-        await db.insert(pregameOddsSnapshots).values(toSave.map((game) => ({
-          slateDate: date,
-          sport: game.sport,
-          eventId: game.eventId,
-          matchup: game.matchup,
-          startTime: new Date(game.startTime),
-          odds: game.odds!,
-        }))).onConflictDoUpdate({
-          target: [pregameOddsSnapshots.slateDate, pregameOddsSnapshots.sport, pregameOddsSnapshots.eventId],
-          set: {
-            matchup: sql`excluded.matchup`,
-            startTime: sql`excluded.start_time`,
-            odds: sql`excluded.odds`,
-            capturedAt: new Date(),
-          },
-        });
-      }
-      snapshots = await db.select().from(pregameOddsSnapshots).where(where);
+      // This is the primary interactive capture path. The daily job calls the same writer as a backup.
+      snapshots = await storePregameSnapshots(date, sports, games);
     } catch (snapshotError) {
       // A snapshot write must never take down the board; pregame feed prices still render this request.
-      console.warn("[slate] pregame odds snapshot persistence unavailable", snapshotError);
+      console.warn("[slate] pregame market snapshot persistence unavailable", snapshotError);
     }
-
     const snapshotByGame = new Map(snapshots.map((row) => [`${row.sport}|${row.eventId}`, row.odds]));
-    const gamesWithPregameOdds = games.map((game) => ({
-      ...game,
-      pregameOdds: selectPregameOdds({
-        status: game.status,
-        current: game.odds,
-        saved: snapshotByGame.get(`${game.sport}|${game.eventId}`) ?? null,
-      }).odds,
-    }));
-
+    const gamesWithPregameMarkets = games.map((game) => {
+      const saved = snapshotByGame.get(`${game.sport}|${game.eventId}`) ?? null;
+      const savedCombat = readPregameCombat(saved);
+      return {
+        ...game,
+        // After kickoff, restore the exact saved fight projection instead of relying on a later feed payload.
+        combat: game.status === "pre" ? (game.combat ?? savedCombat ?? undefined) : (savedCombat ?? game.combat),
+        pregameOdds: selectPregameOdds({
+          status: game.status,
+          current: game.odds,
+          saved,
+        }).odds,
+      };
+    });
     return Response.json({
       date,
       sports,
-      games: gamesWithPregameOdds,
+      games: gamesWithPregameMarkets,
       degraded,
       providers: configuredProviders(keysFromRequest(req), llmEnabledFromRequest(req)).map((p) => p.label),
       counts: {

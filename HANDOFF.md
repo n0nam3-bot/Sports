@@ -1,26 +1,28 @@
 # NEONSLIP — Handoff
 
-> Read this file first in every NEONSLIP session. It is the short operating snapshot; `PROJECT_BIBLE.md` is the full project reference. The checked-out code and current public `main` are authoritative if documentation disagrees.
+> Read this file first in every NEONSLIP session. `PROJECT_BIBLE.md` is the full project reference. The checked-out code and current public `main` are authoritative if documentation disagrees.
 
 ## Current state
 
 | Item | Verified state at 2026-12-09 |
 |---|---|
 | Repository | [n0nam3-bot/Sports](https://github.com/n0nam3-bot/Sports), public, branch `main` |
-| Application | v5.8.0 **Full Pregame Markets + ML Scoreboard** candidate in this package; engine v5 and playbook v6 unchanged. See `src/lib/release.ts`. |
-| Public `main` baseline for this delivery | `a9c523e4b65abbcf713f4e2abd41a0ad3bcd9b88` (full SHA resolved from the public `main` commit patch; source base, not a predicted post-upload SHA). |
-| Application behaviour | `/api/slate` now saves the full pregame sportsbook quote (moneyline, spread, spread prices, game total, over/under prices and team totals) in `pregame_odds_snapshots`. Live/final cards use only that frozen quote. The Ledger allows one expanded date at a time. Scoreboard exposes average stated ML probability and ML hit rate overall and by sport. |
-| Historical limitation | Full-market snapshots begin when the updated app sees a game before kickoff. Older games may have only the previously stored forecast moneylines; no historical spread / totals data is fabricated. |
-| Upload inbox | `uploads/` and the deletion-capable `.github/workflows/unpack-update.yml` are active. The workflow uses the repository secret `NEONSLIP_GITHUB_TOKEN`; prior ZIP extractions were owner-confirmed successful. |
-| Vercel | The corrected `ignoreCommand` is `bash scripts/vercel-ignore-build.sh` (35 characters); the daily cron is preserved. The owner confirmed the corrected deployment passed. Live docs-only skip vs app-change build behaviour remains unverified. |
-| Checks | Focused forecast, pregame-odds and Ledger tests: 29/29 passed using a dependency-free TypeScript transpilation harness. All 14 changed TS/TSX files passed syntax transpilation. PGlite schema-upgrade integration, full suite, app/test typechecks, Next build and ESLint were not run because project dependencies are unavailable in this sandbox. |
+| Application | v5.8.1 **Pregame Market Recovery + BET Calibration** candidate in this package; engine v5 and playbook v6 unchanged. See `src/lib/release.ts`. |
+| Public `main` baseline for this delivery | `73b8469fcd580dd23e530d2a22ba1b27e3677b1e` (full SHA resolved from the public `main` commit patch; source base, not a predicted post-upload SHA). |
+| Pregame capture | Both interactive `/api/slate` and `runDailyJob()` use `storePregameSnapshots()`. It merges populated sportsbook fields and preserves the separate combat projection inside the existing JSONB snapshot as `__pregameCombat`. The War Room restores the saved pregame combat data after kickoff/final. |
+| Scoreboard | All-game forecast calibration remains separate from actual released moneyline BET results. The BET record includes positive-unit Ledger `moneyline` and `fight_ml` rows, deduplicates `dedupeKey`, excludes leans / other markets / personal My Bets, and keeps pushes, voids and pending outside the settled W-L hit-rate denominator. Violet bars show settled BET calibration; cyan bars show all forecasts; amber marks the stated call. Sport comparisons are compact rows. |
+| Historical limitation | Games first seen after kickoff cannot gain historical spread / total / team-total / round / finish prices retroactively. A snapshot write failure is logged and may mean the value is not retained after kickoff. |
+| Upload inbox | `uploads/` and the deletion-capable `.github/workflows/unpack-update.yml` are active. The workflow uses `NEONSLIP_GITHUB_TOKEN`; owner uploads the ZIP directly into `uploads/` from GitHub's phone UI. |
+| Checks in this package | Focused snapshot + BET tests: 8/8 passed. All 11 changed TS/TSX files passed TypeScript `transpileModule` syntax checks. Full project tests, app/test typechecks, Next build and ESLint were not run because `node_modules` is absent. Database integration / live API / phone acceptance remain pending. |
 
-## Current application notes (v5.8.0 candidate — this package)
+## Current application notes (v5.8.1 candidate — this package)
 
-- Full pregame markets are captured by `GET /api/slate` only while a game is still pregame. The quote is keyed by `slateDate|sport|eventId`; a more complete saved quote is not overwritten by a later partial feed. At live/final, `GameCard` ignores current feed odds and reads the saved snapshot. Older forecasts can supply moneyline only; missing historical spread / totals / team totals remain clearly unavailable.
-- The new database table is created by `ensureSchema()` on first request after deployment. It is mirrored in Drizzle and raw SQL and covered by `tests/schema-upgrade.test.ts`; the integration test was added but could not be executed without dependencies.
-- The Prediction Ledger date accordion stores a single expanded date. Date grouping still does not merge run records or change pick identity / counts.
-- Scoreboard overall and sport cards show mean stated ML win probability, ML hit rate and the actual-minus-predicted gap. Brier and same-game market comparison remain the primary skill checks; small sport samples are descriptive only.
+- `storePregameSnapshots()` is the shared writer for the War Room route and unattended daily job. The daily job captures sportsbook + combat markets even when nobody opens Tonight's Board.
+- `pregame-snapshot.ts` merges each populated odds field independently, so a partial later response does not erase a known spread, price, moneyline, total, juice or team total. It preserves the combat model and its nested round / finish projection too.
+- Combat is stored in `pregame_odds_snapshots.odds.__pregameCombat`; this uses the existing JSONB column and requires no schema migration. Older rows containing only sportsbook odds continue to load.
+- After kickoff/final, the slate response restores the stored combat projection and selects saved pregame odds; current in-play prices are never relabelled as pregame prices.
+- `/api/scoreboard` retains every graded forecast for forecast calibration and separately aggregates qualifying public Ledger moneyline rows. The new aggregate does not read `user_bets` or select owner/workspace IDs. Bet calibration bars only include settled rows with a valid `modelProb`.
+- No engine, prompt, playbook, selection, staking or bet-release logic changed.
 
 ## Read these project records
 
@@ -28,33 +30,28 @@
 2. `PROJECT_MAP.md` — repository and source navigation.
 3. `docs/README.md` — focused documentation index.
 4. `docs/architecture/INVARIANTS.md` and `SOURCE_INVENTORY.md` — critical behaviour and file/test ownership.
-5. `PROJECT_BIBLE.md` — complete product, architecture, data model, API, testing, issue register, roadmap, decisions and historical changelog.
+5. `PROJECT_BIBLE.md` — complete product, architecture, data model, API, testing, issue register, roadmap and history.
 6. `docs/operations/SESSION_RECORDS.md` and `docs/operations/LAST_DELIVERY.json` — delivery-record rules and the exact package the next chat must verify.
 
 ## Start-of-session protocol
 
-1. Resolve the current full `main` SHA. Try public Git clone / `git ls-remote`; if Git transport fails, use a cache-busted `https://github.com/n0nam3-bot/Sports/commit/main.patch` to identify the SHA, then fetch complete SHA-pinned files from `raw.githubusercontent.com` or the GitHub web UI. A clone failure is **not** a reason to ask for a repository ZIP.
+1. Resolve the current full `main` SHA. Try public Git clone / `git ls-remote`; if Git transport fails, use a cache-busted `https://github.com/n0nam3-bot/Sports/commit/main.patch` to identify the SHA, then fetch complete SHA-pinned files from `raw.githubusercontent.com` or the public GitHub web UI. A clone failure is not a reason to ask for a repository ZIP.
 2. Read this file and the project records above. Compare current `main` and its commit history with this snapshot and the newest Bible changelog.
-3. **Verify the previous delivery before new work:** use `docs/operations/LAST_DELIVERY.json` to check the recorded base SHA, exact expected paths and SHA-256 content hashes against current `main`; confirm the extraction commit and that updated docs/code are present. Check Actions / Vercel status separately where evidence is available. If any expected file is missing or only partly applied, diagnose and repair before unrelated work. Never ask for the old ZIP; it is not needed.
-4. The owner works from a phone using GitHub's web UI only. Do not require local Git, terminal commands, a desktop unzipper, or the GitHub extension. Give concise, phone-friendly click steps only for owner actions.
-5. When the owner gives a clear task, proceed within scope. When no task is given, report current state (8 lines or fewer), the top roadmap item, related known issues and decisions needed; do not change files until directed.
-6. Never ask the owner to upload the repository archive or re-upload a previous delivery ZIP. Public repository / raw-file retrieval is the normal source.
+3. Verify the previous delivery before new work: use `LAST_DELIVERY.json` to check base SHA, expected paths and content hashes against current `main`; confirm the extraction commit and that updated docs/code are present. Check Actions / Vercel status separately where evidence is available. Repair an incomplete delivery before unrelated work.
+4. The owner works from a phone using GitHub's web UI only. Do not require local Git, terminal commands, a desktop unzipper, or a GitHub extension. Never ask for the repository archive or a previous delivery ZIP.
+5. When the owner gives a clear task, proceed. When no task is given, report current state in 8 lines or fewer, the top roadmap item, related known issues and decisions needed.
 
 ## Delivery contract
 
-- Deliver one delta-only ZIP with complete changed files at exact repo-relative paths. Include updated `HANDOFF.md`, `PROJECT_BIBLE.md`, `docs/operations/LAST_DELIVERY.json`, and affected docs/maps. The documentation and code for a session ship together.
-- The owner uploads the ZIP itself into `uploads/`; GitHub Actions extracts it. Do not ask the owner to unzip it or upload its contents one by one.
-- For deletions, include a root-level `NEONSLIP_DELETE.txt` inside the ZIP. Put one exact repo-relative file path per line; blank lines and lines beginning with `#` are ignored. The extractor validates the entire package before applying writes or deletions. The manifest is consumed by the workflow and is **not** copied into the repository.
-- Never include `.github/workflows/`, `uploads/`, `.git/`, secrets, `.env` values, dependencies or build output in an ordinary ZIP. Workflow changes are supplied separately for direct GitHub web-UI installation.
-- Run applicable project checks. Clearly separate checks actually run, historical results, Actions extraction, Vercel deployment and live API/phone acceptance. Never invent the future extraction commit SHA; record the source base SHA in the package and let the next chat resolve the actual post-upload SHA.
-- Update the app release marker only when application code / behaviour warrants an application release. Documentation and automation-only changes do not bump `src/lib/release.ts`, `ENGINE_VERSION` or `PROMPT_VERSION`.
+- Deliver one delta-only ZIP with complete files at exact repo-relative paths. Include updated `HANDOFF.md`, `PROJECT_BIBLE.md`, `docs/operations/LAST_DELIVERY.json`, and affected docs/maps.
+- The owner uploads the ZIP itself into `uploads/`; GitHub Actions validates, extracts and commits it. Do not ask the owner to unzip it or upload contents individually.
+- For approved deletions, include root-level `NEONSLIP_DELETE.txt` inside the ZIP with one exact repo-relative path per line; the workflow consumes but does not copy it into the repository.
+- Never include `.github/workflows/`, `uploads/`, `.git/`, secrets, `.env` values, dependency folders or build output in an ordinary ZIP. Workflow changes are installed separately through GitHub.
+- Run applicable checks. Separate checks run now from Actions extraction, Vercel deployment, live API/database and phone acceptance. Never invent a future extraction SHA; record only the source base SHA.
+- Update `src/lib/release.ts` when application code or behaviour changes. Do not change engine / prompt / playbook versions unless their behaviour changes.
 
-## Current infrastructure update
+## Current infrastructure notes
 
-The repository-organization ZIP was extracted successfully at commit `5346bb297b928cfe8b2b186d73403b2085eb5bfd`. The 23 obsolete root-level one-shot patch/fix scripts were removed, the README was shortened, and the structured documentation / Project Bible were added. The deletion-capable upload workflow and `NEONSLIP_GITHUB_TOKEN` secret are active. No application source or betting behaviour changed.
+The deletion-capable upload workflow and `NEONSLIP_GITHUB_TOKEN` secret are active. Earlier owner-confirmed workflow extractions processed update ZIPs and removed them from `uploads/`. Vercel uses `bash scripts/vercel-ignore-build.sh`; the owner confirmed the corrected configuration deployment passed, while live docs-only skip vs app-change build outcomes remain separate checks (K-28). The daily cron remains dependent on `CRON_SECRET` and redeployment; the v5.8.1 daily snapshot writer does not activate the scheduler by itself.
 
-The first Vercel attempt rejected the 424-character inline `ignoreCommand`. Commit `2d60d7da595deddcda618aa6d8a2719add6e587d` applied the correction: `vercel.json` calls `bash scripts/vercel-ignore-build.sh` (35 characters), and the daily cron remains unchanged. **The owner confirmed that the corrected Vercel deployment passed.** That confirms Vercel accepted and deployed the corrected configuration; it does not yet independently prove that docs/upload-only commits are skipped and application changes trigger builds. Those two live path-filter cases remain open under K-28.
-
-**Continuity rule:** every delivery includes the updated project records in the same ZIP as its code changes. `PROJECT_BIBLE.md` keeps the complete history; `HANDOFF.md` gives the current snapshot; `docs/operations/LAST_DELIVERY.json` lists the exact package contents and base SHA. At the next chat, verify that manifest against public `main` before proceeding. See `docs/operations/SESSION_RECORDS.md`.
-
-Normal updates require only uploading the supplied ZIP into `uploads/` from the phone. NEONSLIP is a Next.js/Vercel app; GitHub Pages is not its production host. See `docs/operations/OWNER_GUIDE.md`, `docs/operations/UPDATE_PROCESS.md`, and `PROJECT_BIBLE.md` for the full detail.
+**Continuity rule:** every delivery includes the complete updated project records in the same ZIP as its code changes. `PROJECT_BIBLE.md` preserves the full history; `HANDOFF.md` is the current snapshot; `LAST_DELIVERY.json` carries exact paths, source SHA and SHA-256 hashes. See `docs/operations/SESSION_RECORDS.md`.

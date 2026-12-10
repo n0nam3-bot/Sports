@@ -20,7 +20,8 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/001-phone-first-release-flow.md`](decisions/001-phone-first-release-flow.md) — why the repository uses ZIP-inbox extraction, explicit deletion manifests and Vercel changed-path filtering.
 - [`decisions/002-war-room-forecast-and-odds-history.md`](decisions/002-war-room-forecast-and-odds-history.md) — saved forecast analysis and pregame moneyline snapshots.
 - [`decisions/003-date-grouped-ledger-and-log-references.md`](decisions/003-date-grouped-ledger-and-log-references.md) — group runs by date without merging records; explain carried Log references.
-- [`decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md`](decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md) — preserve full pregame markets, use a single-open Ledger date accordion, and show ML confidence / hit rate by sport.
+- [`decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md`](decisions/004-full-pregame-market-snapshots-and-ml-scoreboard.md) — preserve full pregame markets, use a single-open Ledger date accordion, and show forecast confidence / hit rate by sport.
+- [`decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md`](decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md) — capture sportsbook and combat markets from both interactive and daily ingestion, and distinguish forecast calibration from actual settled Ledger BET performance.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.
