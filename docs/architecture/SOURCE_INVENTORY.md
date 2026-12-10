@@ -79,11 +79,11 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/schema.ts` — Idempotent runtime SQL schema bootstrap / upgrades.
 - `src/lib/scrub.ts` — Private owner / workspace data redaction.
 - `src/lib/selection.ts` — Council selection, caps, sizing, leans and near-misses.
-- `src/lib/team-model.ts` — Market-anchored team-sports probability and candidate model.
+- `src/lib/team-model.ts` — Market-anchored team-sports probability and candidate model; `forecastTeam()` also preserves the original two-sided pregame moneylines and sportsbook provider on each forecast row.
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The current inventory contains 26 test files and 321 `test()` declarations. Tests must be kept aligned with behaviour and source paths.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. The previous delivery recorded 321 `test()` declarations across 26 test files; v5.9.1 adds one quote-provenance regression case. Tests must be kept aligned with behaviour and source paths.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`

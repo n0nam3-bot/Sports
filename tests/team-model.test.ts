@@ -378,6 +378,15 @@ test("forecast: it is the moneyline's own model probability — market, nudged �
   assert.match(f.note, /rest/);
 });
 
+test("forecast: preserves the exact pregame moneyline pair and sportsbook provider", () => {
+  const g = teamGame({ odds: odds({ provider: "Verified Sportsbook", homeML: -165, awayML: 145 }) });
+  const f = forecastTeam(g, readGame(g));
+  assert.ok(f);
+  assert.equal(f.homeML, -165, "home moneyline remains the posted American price");
+  assert.equal(f.awayML, 145, "away moneyline remains the posted American price");
+  assert.equal(f.oddsProvider, "Verified Sportsbook", "the forecast retains quote provenance");
+});
+
 test("forecast: with no situational edge the forecast IS the market — and it is still given", () => {
   const g = teamGame({ rest: rest() });
   // nothing in this game is worth a bet (every candidate has negative EV, see the first test) …

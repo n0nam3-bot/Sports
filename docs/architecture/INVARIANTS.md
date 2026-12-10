@@ -66,3 +66,6 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 43. Playbook eligibility review is a scheduled lifecycle task and must run even when there are zero pending wagers to grade. Existing evidence thresholds, cooldown and stricter-only ladder remain unchanged.
 44. A higher forecast / reviewer activity count is not proof of accuracy or profitability. Veto / trim skill and alternative-discipline outcomes require prospective shadow grading at recorded pregame prices; do not automatically tune live thresholds from activity-only data.
 45. Public agent activity notes must use fixed status text and aggregate counts only. Never copy arbitrary LLM commentary, provider exception strings, matchup names, picks, odds, prompts or credentials into the public activity payload.
+
+46. Every `GameForecast` writer must preserve the original pregame two-sided sportsbook moneylines and provider from the same quote when available (`homeML`, `awayML`, `oddsProvider`); otherwise those fields are null. `pMarket` remains a de-vigged probability and must never be used to reconstruct or label an original posted price. Team and MMA forecast constructors must satisfy the same data contract.
+

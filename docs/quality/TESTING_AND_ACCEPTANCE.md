@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The current source tree contains 321 `test()` declarations across 26 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
+- The previous delivery recorded 321 `test()` declarations across 26 test files. v5.9.1 adds one regression case (322 by the established project inventory count). This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -119,3 +119,12 @@ Before shipping an update-pipeline change:
 - No database migration is expected: activity is an additive optional field in the existing `runs.council` JSONB. Engine version increments to 6; `PROMPT_VERSION` and playbook version remain 6 to preserve existing histories.
 - Live acceptance after upload: inspect an NBA/NCAAB/NHL mixed slate with more games than the injury cap; verify reports are distributed through the full slate and unknowns carry guardrail note; inspect incomplete spread/total quote; inspect Roster on LLM-enabled and heuristic-only runs; confirm no-pending daily grade path triggers a scheduled playbook review. Validate real ESPN, Actions, Vercel, production DB and phone behaviour separately.
 - Shadow grading for reviewer veto/trim candidates and alternate discipline card comparison is deferred. Activity counts must not be treated as skill or as proof that the model is more accurate.
+
+## v5.9.1 Team forecast pregame moneyline provenance
+
+- Every team-sport forecast must carry `homeML`, `awayML` and `oddsProvider` from the same original `GameInfo.odds` quote used to produce `pMarket`. The raw American prices are not de-vigged, recalculated or inferred from probabilities.
+- Missing quote fields remain `null`; do not stitch two sources or add a synthetic quote. `pMarket` remains the selected side's vig-free probability and continues to drive the existing probability calculation.
+- `tests/team-model.test.ts` pins an original `-165 / +145` quote and its `Verified Sportsbook` provider to the forecast record. MMA forecast construction must continue satisfying the same `GameForecast` contract.
+- This fix changes only forecast metadata persistence / provenance, not forecast probabilities, selection, staking, bet release or the engine version.
+- Targeted verification for the package: `tests/team-model.test.ts` + `tests/forecast.test.ts` = 45/45. The full app typecheck and Next production build remain mandatory on Vercel; the sandbox lacks the project dependencies required to run them.
+

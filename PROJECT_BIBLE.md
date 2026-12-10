@@ -7,10 +7,10 @@
 |---|---|
 | **Project** | NEONSLIP — an agent-cluster sports-betting intelligence app (Next.js 16 · React 19 · Tailwind 4 · PostgreSQL + Drizzle · TypeScript) |
 | **Repo** | https://github.com/n0nam3-bot/Sports (public, single branch `main`) |
-| **Release** | v5.9.0 candidate — Strategy Pipeline Integrity & Agent Activity (application marker in `src/lib/release.ts`; engine v6 · playbook v6 · prompt v6 unchanged). |
+| **Release** | v5.9.1 candidate — Pregame Forecast Quote Integrity (application marker in `src/lib/release.ts`; engine v6 · playbook v6 · prompt v6 unchanged). |
 | **Project Bible updated** | 2026-12-09 |
-| **Verified public source baseline for this delivery** | `8da6c4089b6e858d07655c3a513d38f60f38af6f` (`main`, full SHA from the cache-busted current-branch commit patch; includes v5.8.2 extraction). This is the base SHA used to prepare v5.9.0, not a predicted extraction SHA. Resolve a fresh SHA at the start of every task. |
-| **Last recorded application health** | Inventory is 321 `test()` declarations across 26 test files. The v5.9.0 candidate passed 42 dependency-light regression tests across four files. A PGlite no-pending playbook test was added but not run because Drizzle/PGlite dependencies are unavailable in the sandbox; full app/test typechecks, build and lint also remain unrun. Actions, Vercel, live DB and phone acceptance remain pending. |
+| **Verified source baseline for this corrective delivery** | `beb268936388d42f128b0b5a518e6d3a89ce1f7d` (full SHA from the public commit patch matching the Vercel build log's `beb2689` source). This package corrects that deployed source's TypeScript failure. Resolve a fresh SHA at the start of every task. |
+| **Last recorded application health** | v5.9.0's Vercel deployment compiled but failed TypeScript because `forecastTeam()` omitted three newly required `GameForecast` quote fields. v5.9.1 supplies the exact pregame moneyline pair and provider; the team-model + forecast focused tests pass 45/45. The full application typecheck and production build await Vercel verification; the sandbox cannot run them because project dependencies are absent. |
 | **Current infrastructure status** | The deletion-capable upload workflow and `NEONSLIP_GITHUB_TOKEN` secret are active; the 23 obsolete root scripts were removed. The short `scripts/vercel-ignore-build.sh` Vercel filter is installed, and the owner confirmed its corrected configuration deployment passed. Actual docs/upload-only skip and application-change build outcomes remain unverified. |
 
 **Source verification — do this first.** Resolve the current full `main` SHA before every task. Prefer Git transport (`git ls-remote` / clone). If sandbox Git transport fails, use a cache-busted GitHub `commit/main.patch` to identify the full SHA, then read complete SHA-pinned files through `raw.githubusercontent.com` / the public GitHub repository. Compare the current source with this baseline and the latest Bible changelog. Never ask the owner to upload the repository archive or a previously delivered update ZIP. If public source retrieval itself is unavailable, stop and explain the access limitation rather than guessing or asking for a full repository upload.
@@ -931,3 +931,13 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 - Release:   none (still 5.1.0)
 - Left open: K-01 (Ledger/Log UI) is the next task; K-02 cleanup; owner to confirm roadmap priorities (§19)
 - Revised:   same day, per the owner's instruction — chats deliver **one zip** (changed files + the updated `HANDOFF.md`), `HANDOFF.md` is refreshed with **every** delivery, the staleness check is keyed to a *base commit*, and the kickoff text is now the owner's own wording (§1, rules 3 and 10)
+
+
+### 2026-12-09 — Pregame Forecast Quote Integrity, v5.9.1
+
+- Changed: `src/lib/team-model.ts` · `tests/team-model.test.ts` · `src/lib/release.ts` · `docs/architecture/INVARIANTS.md` · `docs/architecture/SOURCE_INVENTORY.md` · `docs/quality/TESTING_AND_ACCEPTANCE.md` · `HANDOFF.md` · `PROJECT_BIBLE.md` · `docs/operations/LAST_DELIVERY.json`.
+- Why: Vercel build source `beb268936388d42f128b0b5a518e6d3a89ce1f7d` completed Next.js compilation but failed TypeScript at `team-model.ts:447`: the team `GameForecast` omitted required `homeML`, `awayML` and `oddsProvider` fields.
+- Behaviour: `forecastTeam()` copies the original two-sided sportsbook moneylines and their provider from one `GameInfo.odds` quote into the forecast record. It does not reconstruct posted prices from de-vigged probability. Forecast probabilities and all betting decisions remain unchanged. MMA forecast construction already satisfied the contract.
+- Verified: `tests/team-model.test.ts` and `tests/forecast.test.ts` pass 45/45; the new test pins the `-165 / +145` raw quote and provider. The full strict app typecheck / Next production build could not run in the sandbox because Drizzle / Next dependencies and project type declarations are absent; the direct `tsc` attempt reports those missing dependencies. Vercel verification is pending.
+- Release: v5.9.1; engine v6, prompt v6 and playbook v6 unchanged.
+- Left open: upload extraction, Vercel full TypeScript check and production build, live forecast-row / Scoreboard provenance verification.

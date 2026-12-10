@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.9.0",
-  name: "Strategy Pipeline Integrity & Agent Activity",
+  version: "5.9.1",
+  name: "Pregame Forecast Quote Integrity",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -76,6 +76,8 @@ export const RELEASE = {
     agentRunActivityTelemetry: true,
     playbookReevaluationWithoutPendingBets: true,
     totalMarketConfirmationDiagnostics: true,
+    // forecast record integrity (5.9.1)
+    teamForecastPregameMoneylineSnapshots: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",
