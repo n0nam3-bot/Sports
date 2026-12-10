@@ -14,11 +14,12 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`operations/OWNER_GUIDE.md`](operations/OWNER_GUIDE.md) — phone-only one-time setup and routine ZIP upload steps.
 - [`operations/UPDATE_PROCESS.md`](operations/UPDATE_PROCESS.md) — GitHub Actions extraction, archive contract and Vercel ignored-build behaviour.
 - [`operations/SESSION_RECORDS.md`](operations/SESSION_RECORDS.md) — how every delivery updates the project record and how the next chat verifies it.
-- [`operations/LAST_DELIVERY.json`](operations/LAST_DELIVERY.json) — exact file manifest and base SHA to verify before new work.
+- [`operations/LAST_DELIVERY.json`](operations/LAST_DELIVERY.json) — exact file manifest, base SHA and per-file SHA-256 hashes to verify before new work.
 
 ## Decisions
 - [`decisions/001-phone-first-release-flow.md`](decisions/001-phone-first-release-flow.md) — why the repository uses ZIP-inbox extraction, explicit deletion manifests and Vercel changed-path filtering.
-- [`decisions/002-war-room-forecast-and-odds-history.md`](decisions/002-war-room-forecast-and-odds-history.md) — in-card saved forecast analysis and pregame moneyline history / fair-price fallback.
+- [`decisions/002-war-room-forecast-and-odds-history.md`](decisions/002-war-room-forecast-and-odds-history.md) — saved forecast analysis and pregame moneyline snapshots.
+- [`decisions/003-date-grouped-ledger-and-log-references.md`](decisions/003-date-grouped-ledger-and-log-references.md) — group runs by date without merging records; explain carried Log references.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

@@ -10,7 +10,7 @@ Every development session must leave the public repository self-explanatory. A l
 - `PROJECT_BIBLE.md` — canonical long-form product / technical reference, issue register, roadmap, decisions and append-only changelog.
 - `AGENTS.md` — permanent rules for how contributors and AI agents work.
 - `PROJECT_MAP.md` and focused `docs/` pages — navigation and topic-specific details.
-- `LAST_DELIVERY.json` — machine-readable manifest of the latest update package: base SHA, exact paths, checks and statuses for the next chat to verify.
+- `LAST_DELIVERY.json` — machine-readable manifest of the latest update package: base SHA, exact paths, SHA-256 hashes for every payload file except the self-referential manifest, checks and statuses for the next chat to verify.
 - Source code, tests, Git history and the current public `main` branch are authoritative when a record is stale. Reconcile the records in the same delivery.
 
 ## Before a session changes code
@@ -28,7 +28,7 @@ Before generating the ZIP:
 1. Record the exact full base `main` SHA used to prepare the update. Do not invent the future extraction commit SHA.
 2. Update `HANDOFF.md` with the actual current state and next steps.
 3. Update `PROJECT_BIBLE.md`: relevant current-state sections, known-issue status, roadmap, decisions where needed, and one new dated changelog entry. Preserve all older historical entries.
-4. Update `LAST_DELIVERY.json` with the base SHA, delivery ID/date, exact added / updated / deleted paths, checks actually run, deployment evidence and owner actions still pending.
+4. Update `LAST_DELIVERY.json` with the base SHA, delivery ID/date, exact added / updated / deleted paths, SHA-256 hashes of every payload file except `LAST_DELIVERY.json`, checks actually run, deployment evidence and owner actions still pending.
 5. Update affected focused docs. Update `PROJECT_MAP.md` / source inventory only when paths, modules, routes, tests or ownership change.
 6. Include complete copies of all changed documentation and code in the **same delta ZIP**. Do not send documentation separately from the code for the same task.
 
@@ -68,3 +68,8 @@ When the next chat verifies the previous package, report that verification befor
 ## Owner upload flow
 
 The owner uses a phone and GitHub's web UI. Deliver one ZIP with exact repository-relative paths; the owner uploads the ZIP into `uploads/` and commits it. GitHub Actions performs extraction and commits the resulting files. Do not ask the owner to unzip it or upload individual files. Workflow definitions remain protected and are installed separately through GitHub's web UI.
+
+
+## UI grouping safety rule
+
+Grouping runs for display must be non-destructive. A grouped view is an array of date sections containing the original run records; do not merge records, ids, ownership, predictions or grading. Keep the Ledger/Log split and statistics based on the original collections. `carried: true` predictions in Log responses are references to an earlier Ledger pick and must be called out as such, never recounted as new output.

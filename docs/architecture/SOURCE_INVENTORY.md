@@ -33,13 +33,13 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/keys-modal.tsx` — Visitor AI key / workspace modal.
 - `src/components/keys.ts` — Client key storage / request wrapper helpers.
 - `src/components/ledger-export.tsx` — Ledger text copy control and clipboard fallback.
-- `src/components/ledger.ts` — Pure Ledger / Log classification and counting rules.
+- `src/components/ledger.ts` — Pure Ledger / Log classification, counting, and non-destructive slate-date grouping rules.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
-- `src/components/runs-view.tsx` — Prediction Ledger / Log view and Ledger export action.
+- `src/components/runs-view.tsx` — Prediction Ledger / Log view grouped by slate date; each independent run remains separate, and carried Log picks are labelled reference-only.
 - `src/components/scoreboard-view.tsx` — Scoreboard, latest results with pregame moneylines/provider (or labelled historical fair-price fallback), and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
-- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays and leans.
+- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays / leans, and per-game pregame odds plus saved analysis in Tonight's Board.
 
 ## Database
 
@@ -58,7 +58,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/engine.ts` — End-to-end slate, candidate, review, selection, persistence and forecast orchestration.
 - `src/lib/espn.ts` — ESPN site-API fetches and sports payload parsing.
 - `src/lib/fighter-stats.ts` — ESPN core API fighter / bout / post-fight stats.
-- `src/lib/forecast.ts` — Forecast types, stored-moneyline-first historical odds conversion, Brier score, market comparison and calibration.
+- `src/lib/forecast.ts` — Forecast types, current-before-kickoff / saved-after-kickoff moneyline snapshot selection, historical odds conversion, Brier score, market comparison and calibration.
 - `src/lib/grading.ts` — Team and MMA wager settlement.
 - `src/lib/health.ts` — Track-record gates and statistical standing.
 - `src/lib/ledger-export.ts` — Ledger text / CSV export with privacy-safe reporting.
@@ -85,12 +85,12 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/edge.test.ts`
 - `tests/espn-parse.test.ts`
 - `tests/fake-espn.ts`
-- `tests/forecast.test.ts`
+- `tests/forecast.test.ts` — forecast scoring, exact/fair moneyline conversion, and pregame snapshot display rules.
+- `tests/ledger.test.ts` — Ledger / Log classification, badge count and same-date grouping (no run merge).
 - `tests/grading.test.ts`
 - `tests/helpers.ts`
 - `tests/ledger-export.integration.test.ts`
 - `tests/ledger-export.test.ts`
-- `tests/ledger.test.ts`
 - `tests/legacy-schema.ts`
 - `tests/markets.test.ts`
 - `tests/mma-model.test.ts`

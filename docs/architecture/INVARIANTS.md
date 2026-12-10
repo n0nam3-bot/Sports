@@ -40,3 +40,9 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 25. When a game becomes live or final, fade only pregame-only context. Keep the saved forecast analysis fully readable; it is historical analysis, not a live refresh.
 26. Snapshot both sportsbook moneylines and their provider only when a complete two-sided pregame quote is available. Never present a partial quote as a complete book snapshot, and never backfill a current price into historical rows.
 27. Historical rows without raw two-way quotes may show no-vig fair American equivalents derived from stored picked-side `p_market` and `side`, but the UI must label them as fair-price estimates, not original sportsbook odds.
+
+
+## Ledger presentation and historical odds
+28. Tonight's Board must retain the saved pregame moneylines after kickoff and at final. Use only a complete two-sided quote from one source; never stitch partial prices or substitute an in-game quote and label it pregame. When no complete saved snapshot exists, show an honest unavailable state. Fade only supporting pregame context.
+29. Prediction Ledger date grouping is presentation-only. Group on `slateDate`, but preserve each original run ID, ownership, sport, predictions, dedupe identity, grading state and transcript; never merge run records or recompute ledger stats from the visual groups.
+30. The Log is a separate set of run records. A repeat-only Log run may display earlier Ledger predictions flagged `carried`; mark them as references, not new picks, and exclude them from Ledger record / P&L counting.

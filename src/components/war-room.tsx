@@ -13,6 +13,7 @@ import { ForecastAnalysis, useForecastRows } from "./forecast-panel";
 import { MARKET_OPTIONS, optionsForSports, type MarketOption } from "@/lib/markets";
 import { DISCIPLINES } from "@/lib/discipline";
 import { fairAmerican } from "@/lib/edge";
+import { pregameMoneylineSnapshot } from "@/lib/forecast";
 
 const LAYER_DOT: Record<string, string> = {
   scout: "#39d5ff",
@@ -769,6 +770,15 @@ function GameCard({
 }) {
   const dead = g.status !== "pre";
   const o = g.odds;
+  const pregameMl = pregameMoneylineSnapshot({
+    status: g.status,
+    currentHomeML: o?.homeML,
+    currentAwayML: o?.awayML,
+    currentProvider: o?.provider,
+    savedHomeML: forecast?.homeML,
+    savedAwayML: forecast?.awayML,
+    savedProvider: forecast?.oddsProvider,
+  });
   const homeRest = g.rest ? restTag(g.rest.homeDays, g.rest.homeB2B, g.rest.home3in4, g.rest.homeTravel) : null;
   const awayRest = g.rest ? restTag(g.rest.awayDays, g.rest.awayB2B, g.rest.away3in4, g.rest.awayTravel) : null;
 
@@ -804,13 +814,22 @@ function GameCard({
         )}
       </div>
 
-      {/* Pregame-only board data fades after kickoff; the saved forecast below remains fully readable. */}
-      <div className={cx(dead && "opacity-55 saturate-50")}>
+      {/* Keep pregame betting prices visible after kickoff. Live/final cards use the saved pregame quote, never a live quote. */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.16em]">
+        <span className="text-[#8fa3bd]">{g.combat ? "pregame book line" : "pregame moneyline"}</span>
+        <span className="text-[#5f7089]">
+          {pregameMl.source === "saved"
+            ? `${pregameMl.provider ?? "book source not recorded"} · saved`
+            : pregameMl.source === "feed"
+              ? `${pregameMl.provider ?? "sportsbook feed"} · pregame`
+              : "no saved sportsbook moneyline"}
+        </span>
+      </div>
       {/* teams */}
       <div className="space-y-2.5">
         {[
-          { t: g.away, ml: o?.awayML, rest: awayRest, away: true },
-          { t: g.home, ml: o?.homeML, rest: homeRest, away: false },
+          { t: g.away, ml: pregameMl.awayML, rest: awayRest, away: true },
+          { t: g.home, ml: pregameMl.homeML, rest: homeRest, away: false },
         ].map(({ t, ml, rest, away }) => (
           <div key={t.abbr + away} className="flex items-center gap-3">
             {g.combat ? (
@@ -823,13 +842,13 @@ function GameCard({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="truncate font-display text-[14.5px] font-bold text-[#e8f1fb]">{t.name}</span>
-                {rest && <Chip tone={rest.tone} className="!px-1.5 !text-[8.5px]">{rest.label}</Chip>}
+                {rest && <Chip tone={rest.tone} className={cx("!px-1.5 !text-[8.5px]", dead && "opacity-55 saturate-50")}>{rest.label}</Chip>}
               </div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5f7089]">
+              <div className={cx("font-mono text-[10px] uppercase tracking-[0.12em] text-[#5f7089]", dead && "opacity-55 saturate-50")}>
                 {t.record}{away && t.awayRecord ? ` · road ${t.awayRecord}` : ""}{!away && t.homeRecord ? ` · home ${t.homeRecord}` : ""}
               </div>
             </div>
-            {g.combat && !(g.combat.priceSource === "espn" && ml != null) ? (
+            {g.combat && ml == null ? (
               (() => {
                 const fm = away ? g.combat.model.fairAwayML : g.combat.model.fairHomeML;
                 const pr = away ? g.combat.model.pAway : g.combat.model.pHome;
@@ -844,11 +863,11 @@ function GameCard({
                   </span>
                 );
               })()
-            ) : ml != null ? (
-              <span className={cx("font-mono text-[12px] font-bold", ml < 0 ? "text-[#37ff8b]" : "text-[#8fa3bd]")}>
-                {ml > 0 ? `+${ml}` : ml}
+            ) : (
+              <span className={cx("font-mono text-[12px] font-bold", ml == null ? "text-[#3d4c63]" : ml < 0 ? "text-[#37ff8b]" : "text-[#8fa3bd]")}>
+                {ml == null ? "—" : ml > 0 ? `+${ml}` : ml}
               </span>
-            ) : null}
+            )}
           </div>
         ))}
       </div>
@@ -907,7 +926,8 @@ function GameCard({
       </div>
       )}
 
-      {/* pregame context */}
+      {/* Supporting pregame context fades after kickoff; sportsbook prices and market lines above remain readable. */}
+      <div className={cx(dead && "opacity-55 saturate-50")}>
       {(g.context.awayProbables.length > 0 || g.context.homeProbables.length > 0 || g.context.notes.length > 0) && (
         <div className="mt-2.5 space-y-1.5 border-t border-white/6 pt-2.5">
           {g.context.awayProbables.length > 0 || g.context.homeProbables.length > 0 ? (

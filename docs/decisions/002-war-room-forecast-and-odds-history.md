@@ -1,7 +1,7 @@
 # Decision 002 — War Room forecast cards and pregame odds history
 
 **Date:** 2026-12-09  
-**Status:** Implemented in v5.6.0 candidate; awaiting owner upload and production verification.
+**Status:** Refined in the v5.7.0 candidate; owner upload, Vercel deployment of this candidate and phone acceptance remain pending.
 
 ## Context
 
@@ -10,9 +10,9 @@ The War Room had a standalone All Games forecast section separate from Tonight's
 ## Decision
 
 1. Remove the standalone All Games forecast section. Load the selected date/sports' stored forecasts and place each forecast inside the matching Tonight's Board card using `sport|eventId`.
-2. Keep the forecast panel outside the faded pregame-context wrapper. It is a saved snapshot and remains readable after kickoff / at final; only time-sensitive pregame card context fades.
-3. Save both raw pregame American moneylines and the odds provider with each new forecast when a complete two-way quote is available. The fields are nullable and added idempotently (`home_ml`, `away_ml`, `odds_provider`).
-4. Display these exact captured lines in Scoreboard → Latest Results. Older forecast rows have no raw historical quote, so derive no-vig fair American equivalents from the stored `p_market` (probability of the picked side) and `side`, and label them as fair reconstructions—not original book odds. Never backfill from current prices.
+2. Keep the forecast analysis and original two-way pregame moneyline outside the faded pregame-context wrapper. Both are historical snapshots and remain readable after kickoff / at final; only time-sensitive pregame card context fades.
+3. Save both raw pregame American moneylines and the odds provider with each new forecast when a complete two-way quote is available. The fields are nullable and added idempotently (`home_ml`, `away_ml`, `odds_provider`). The UI must treat the two prices as one quote: never combine one current side with one saved side.
+4. Display these exact captured lines in Scoreboard → Latest Results and retain the complete saved two-way pregame quote on Tonight's Board after kickoff. Older forecast rows have no raw historical quote, so derive no-vig fair American equivalents from the stored `p_market` (probability of the picked side) and `side`, and label them as fair reconstructions—not original book odds. Never backfill from current prices.
 
 ## Constraints
 

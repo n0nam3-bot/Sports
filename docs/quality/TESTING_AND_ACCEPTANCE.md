@@ -49,7 +49,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- The current source tree contains 276 test cases across 21 files. The 2026-12-09 v5.6.0 session added a moneyline-history helper test and extended schema / pipeline integration assertions. This count is an inventory, not a claim that the current suite ran successfully.
+- The current source tree contains 297 `test()` declarations across 21 test files. This is a source inventory only, not a claim that the suite ran in the current delivery. Recount declarations when tests are added or removed; report the actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -57,3 +57,13 @@ Before shipping an update-pipeline change:
 - On the phone after deployment, verify the old standalone All Games forecast section is gone; each forecast appears only in the matching Tonight's Board card; the analysis remains readable for live and final games; latest results show away/home odds and provider for new records; historical rows use the no-vig fair label.
 - Verify the database bootstrap against an existing v5.5.x database: it must add `home_ml`, `away_ml`, and `odds_provider` without requiring a manual migration or changing existing rows.
 - Live Vercel deployment, database migration and phone acceptance remain pending until observed.
+
+
+## v5.7.0 Pregame Odds + Date-Grouped Ledger acceptance
+
+- Runs with the same `slateDate` appear under one date panel even when NBA, NHL, NFL or other sports were run separately. Opening that panel shows all of its independent runs and prediction tables together.
+- Each child run retains its own ID, Official / Community identity, sport labels, run time, council output, transcript, picks, grading and personal bet controls. Date grouping must not merge records or change Ledger statistics / export.
+- The newest date panel opens by default; the date panel can be collapsed / reopened; sport, engine, section and ownership filters still filter the underlying runs before grouping.
+- In Log, repeat-only runs with `carried` predictions show an explicit “Earlier Ledger picks · reference only” explanation and mark the individual carried rows. Carried references do not become new picks and are not counted again. Passes / failures with no carried rows remain separately identified.
+- Tonight's Board uses a complete two-sided current quote before kickoff, otherwise a complete saved pregame pair. Live / final cards use only the saved pair; never stitch partial quotes or substitute a live quote. Missing / incomplete snapshots remain unavailable rather than fabricated.
+- Focused source tests: `tests/ledger.test.ts` date-grouping contract (7/7); `tests/forecast.test.ts` pregame snapshot / odds-selection contract (16/16). Full `npm test`, app/test typecheck, Next build and ESLint must be run after dependencies are available; do not infer them from syntax transpilation.

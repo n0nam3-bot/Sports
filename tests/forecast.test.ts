@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MIN_PAIRED, calibration, forecastMoneylines, scoreForecasts, scoreRows, type ScoredRow } from "../src/lib/forecast";
+import { MIN_PAIRED, calibration, forecastMoneylines, pregameMoneylineSnapshot, scoreForecasts, scoreRows, type ScoredRow } from "../src/lib/forecast";
 
 const close = (a: number | null, b: number, eps = 1e-9): boolean => a != null && Math.abs(a - b) < eps;
 const row = (pModel: number, pMarket: number | null, win: boolean, sport = "nba"): ScoredRow => ({ sport, pModel, pMarket, outcome: win ? "win" : "loss" });
@@ -142,3 +142,53 @@ test("Scoreboard moneylines prefer saved sportsbook quotes and clearly fall back
   );
   assert.equal(forecastMoneylines({ side: "home", pMarket: null }), null, "never invent prices without a market probability");
 });
+
+
+test("Tonight's Board prefers current pregame book lines, then falls back to its saved snapshot", () => {
+  const current = pregameMoneylineSnapshot({
+    status: "pre", currentHomeML: -125, currentAwayML: 110, currentProvider: "ESPN",
+    savedHomeML: -120, savedAwayML: 105, savedProvider: "ESPN snapshot",
+  });
+  assert.deepEqual(current, { homeML: -125, awayML: 110, provider: "ESPN", source: "feed" });
+
+  const savedFallback = pregameMoneylineSnapshot({
+    status: "pre", currentHomeML: null, currentAwayML: null, currentProvider: null,
+    savedHomeML: -120, savedAwayML: 105, savedProvider: "ESPN",
+  });
+  assert.deepEqual(savedFallback, { homeML: -120, awayML: 105, provider: "ESPN", source: "saved" });
+});
+
+test("live and final boards show only the saved pregame quote, never a current in-game price", () => {
+  for (const status of ["in", "post"] as const) {
+    const result = pregameMoneylineSnapshot({
+      status, currentHomeML: -180, currentAwayML: 155, currentProvider: "Live feed",
+      savedHomeML: -130, savedAwayML: 115, savedProvider: "ESPN pregame",
+    });
+    assert.deepEqual(result, { homeML: -130, awayML: 115, provider: "ESPN pregame", source: "saved" });
+  }
+  assert.deepEqual(
+    pregameMoneylineSnapshot({ status: "in", currentHomeML: -180, currentAwayML: 155, currentProvider: "Live feed" }),
+    { homeML: null, awayML: null, provider: null, source: "unavailable" },
+  );
+});
+
+test("Tonight's Board never stitches a partial pregame quote or labels a partial snapshot as two-way", () => {
+  const savedFallback = pregameMoneylineSnapshot({
+    status: "pre", currentHomeML: -140, currentAwayML: null, currentProvider: "Partial live feed",
+    savedHomeML: -120, savedAwayML: 105, savedProvider: "Saved book",
+  });
+  assert.deepEqual(savedFallback, { homeML: -120, awayML: 105, provider: "Saved book", source: "saved" });
+
+  const noCompleteQuote = pregameMoneylineSnapshot({
+    status: "pre", currentHomeML: -140, currentAwayML: null, currentProvider: "Partial feed",
+    savedHomeML: -125, savedAwayML: null, savedProvider: "Incomplete saved row",
+  });
+  assert.deepEqual(noCompleteQuote, { homeML: null, awayML: null, provider: null, source: "unavailable" });
+
+  const livePartialSnapshot = pregameMoneylineSnapshot({
+    status: "in", currentHomeML: -180, currentAwayML: 155, currentProvider: "Live feed",
+    savedHomeML: -125, savedAwayML: null, savedProvider: "Incomplete saved row",
+  });
+  assert.deepEqual(livePartialSnapshot, { homeML: null, awayML: null, provider: null, source: "unavailable" });
+});
+

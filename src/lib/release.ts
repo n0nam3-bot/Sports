@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.6.0",
-  name: "War Room Forecast Cards & Results Odds",
+  version: "5.7.0",
+  name: "Pregame Odds + Date-Grouped Ledger",
   built: "2026-12-09",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -51,6 +51,10 @@ export const RELEASE = {
     scoreboardPregameMoneylines: true,
     forecastOddsProviderSnapshots: true,
     historicalFairMoneylineFallback: true,
+    // product (5.7.0)
+    tonightsBoardPregameMoneylines: true,
+    ledgerDateGrouping: true,
+    logCarriedReferenceLabels: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

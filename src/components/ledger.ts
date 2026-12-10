@@ -6,8 +6,8 @@
  * failure. The server tags each run `productive` (it has pick rows of its own) and keeps the two groups
  * in separate windows (GET /api/runs), so a pile of idle runs can never push real ones out of the Ledger.
  *
- * Pure and dependency-free on purpose: the rules live here, the view just draws them, and
- * tests/ledger.test.ts pins them against real API payloads.
+ * Pure and dependency-free on purpose: Ledger / Log rules and non-destructive date grouping live here;
+ * the view just draws them, and tests/ledger.test.ts pins the behaviour against representative payloads.
  */
 
 /** The slice of a run these helpers read (RunC satisfies it). */
@@ -56,4 +56,15 @@ export function splitRuns<T extends RunLike>(runs: readonly T[]): { ledger: T[];
 /** The Ledger tab's badge: finished runs that released something. */
 export function ledgerCount(runs: readonly RunLike[]): number {
   return runs.filter((r) => r.status === "completed" && !isLogRun(r)).length;
+}
+
+/** Group the already-sorted run list by slate date without merging or mutating run records. */
+export function groupRunsByDate<T extends { slateDate: string }>(runs: readonly T[]): { date: string; runs: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const run of runs) {
+    const group = groups.get(run.slateDate) ?? [];
+    group.push(run);
+    groups.set(run.slateDate, group);
+  }
+  return [...groups.entries()].map(([date, groupedRuns]) => ({ date, runs: groupedRuns }));
 }

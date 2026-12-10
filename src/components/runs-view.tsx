@@ -9,7 +9,7 @@ import type { BetC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import { isLogRun, runKind, splitRuns } from "./ledger";
+import { groupRunsByDate, runKind, splitRuns } from "./ledger";
 import { LedgerExport } from "./ledger-export";
 
 function profit(p: PredC): number {
@@ -57,7 +57,8 @@ export default function RunsView({
   const [section, setSection] = useState<Section>("ledger");
   const { ledger: ledgerRuns, log: logRuns } = useMemo(() => splitRuns(runs), [runs]);
   const sectionRuns = section === "log" ? logRuns : ledgerRuns;
-  const [openId, setOpenId] = useState<number | null>(() => runs.find((r) => !isLogRun(r))?.id ?? null);
+  // The most recent slate date opens by default; one date panel reveals every sport/run from that slate.
+  const [expandedDates, setExpandedDates] = useState<Set<string> | null>(null);
   const [publishing, setPublishing] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [engine, setEngine] = useState<EngineMode>("all");
@@ -151,6 +152,7 @@ export default function RunsView({
       return b.id - a.id;
     });
   }, [filtered]);
+  const dateGroups = useMemo(() => groupRunsByDate(sorted), [sorted]);
 
   // ---- sports that appear in runs ----
   const activeSports = useMemo(() => {
@@ -191,7 +193,7 @@ export default function RunsView({
             key={id}
             title={hint}
             aria-pressed={section === id}
-            onClick={() => setSection(id)}
+            onClick={() => { setSection(id); setExpandedDates(null); }}
             className={cx(
               "clip-tag border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-all",
               section === id
@@ -209,7 +211,7 @@ export default function RunsView({
         {(["all", "official", "community"] as const).map((mode) => (
           <button
             key={mode}
-            onClick={() => setViewMode(mode)}
+            onClick={() => { setViewMode(mode); setExpandedDates(null); }}
             className={cx(
               "clip-tag border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-all",
               viewMode === mode
@@ -229,7 +231,7 @@ export default function RunsView({
 
         <Filter className="h-3.5 w-3.5 text-[#5f7089]" />
         <button
-          onClick={() => setSportFilter(null)}
+          onClick={() => { setSportFilter(null); setExpandedDates(null); }}
           className={cx(
             "clip-tag border px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
             !sportFilter
@@ -242,7 +244,7 @@ export default function RunsView({
         {activeSports.map((sp) => (
           <button
             key={sp}
-            onClick={() => setSportFilter(sportFilter === sp ? null : sp)}
+            onClick={() => { setSportFilter(sportFilter === sp ? null : sp); setExpandedDates(null); }}
             className={cx(
               "clip-tag border px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
               sportFilter === sp
@@ -265,7 +267,7 @@ export default function RunsView({
           <button
             key={id}
             title={hint}
-            onClick={() => setEngine(id)}
+            onClick={() => { setEngine(id); setExpandedDates(null); }}
             className={cx(
               "clip-tag border px-2.5 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all",
               engine === id ? "border-[#37ff8b]/45 bg-[#37ff8b]/14 text-[#37ff8b]" : "border-white/10 bg-white/[0.03] text-[#5f7089] hover:border-white/25",
@@ -331,9 +333,9 @@ export default function RunsView({
       </>
       ) : (
         <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-[#5f7089]">
-          The Log holds runs that <b className="text-[#8fa3bd]">released nothing new</b>: passes, re-runs where every pick was already on the
-          ledger, and failed runs. They never count toward the record — each pick lives once, in the run that first released it. Open one to
-          see why the council passed, or which earlier picks still stand.
+          The Log contains separate runs that <b className="text-[#8fa3bd]">released nothing new</b>: passes, repeat-only runs and failures.
+          A repeat-only run can show earlier Ledger picks as <b className="text-[#8fa3bd]">carried references</b> so you can see what still stands.
+          Those are not new picks and are never counted twice. Each date groups all of its sport runs together.
         </p>
       )}
 
@@ -351,230 +353,270 @@ export default function RunsView({
         </Panel>
       )}
 
-      {/* ============ Run List ============ */}
+      {/* ============ Runs grouped by slate date ============ */}
       <div className="space-y-3">
-        {sorted.map((r) => {
-          const open = openId === r.id;
-          const isAdmin = !!r.isViewerRun;
-          const rp = r.predictions;
-          // For per-run display, only count picks whose dedupeKey first appeared in THIS run
-          const seenInRun = new Set();
-          const uniqueRp = rp.filter((p) => {
-            const k = p.dedupeKey || String(p.id);
-            if (p.carried) return true; // carried = shown but not re-counted
-            if (seenInRun.has(k)) return false;
-            seenInRun.add(k);
-            return true;
-          });
-          const playRp = rp.filter((p) => p.units > 0);
-          const leanCount = rp.length - playRp.length;
-          const kind = runKind(r);
-          // picks that were already on the ledger and are only re-shown on this run
-          const standing = rp.filter((p) => p.carried).length;
-          // plays this run released itself (a repeat-only run has none, so it no longer reads "0W – 0L")
-          const freshPlays = playRp.filter((p) => !p.carried);
-          const rg = uniqueRp.filter((p) => p.units > 0 && p.outcome !== "pending" && !p.carried);
-          const rw = rg.filter((p) => p.outcome === "win").length;
-          const rl = rg.filter((p) => p.outcome === "loss").length;
-          const rpnl = uniqueRp.filter((p) => p.units > 0 && !p.carried).reduce((s, p) => s + profit(p), 0);
+        {dateGroups.map((group, groupIndex) => {
+          const groupOpen = expandedDates === null ? groupIndex === 0 : expandedDates.has(group.date);
+          const sportSet = new Set(group.runs.flatMap((run) => run.sports));
+          const groupSports = [...sportSet].sort();
+          const newPickKeys = new Set(
+            group.runs.flatMap((run) => run.predictions)
+              .filter((pick) => !pick.carried)
+              .map((pick) => pick.dedupeKey || String(pick.id)),
+          );
+          const carriedKeys = new Set(
+            group.runs.flatMap((run) => run.predictions)
+              .filter((pick) => pick.carried)
+              .map((pick) => pick.dedupeKey || String(pick.id)),
+          );
           return (
-            <Panel
-              key={r.id}
-              className={cx(
-                "overflow-hidden",
-                !isAdmin && "border-l-2 border-l-[#3d4c63]/50",
-              )}
-            >
+            <Panel key={group.date} className="overflow-hidden p-0">
               <button
-                onClick={() => setOpenId(open ? null : r.id)}
-                className={cx(
-                  "flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left transition",
-                  isAdmin ? "hover:bg-white/[0.025]" : "hover:bg-white/[0.015] opacity-85",
-                )}
+                onClick={() => setExpandedDates((current) => {
+                  const next = new Set(current ?? (dateGroups[0] ? [dateGroups[0].date] : []));
+                  if (next.has(group.date)) next.delete(group.date);
+                  else next.add(group.date);
+                  return next;
+                })}
+                aria-expanded={groupOpen}
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left transition hover:bg-white/[0.025]"
               >
-                <span className="font-mono text-[11px] font-bold text-[#3d4c63]">#{r.id}</span>
-                {isAdmin
-                  ? <Chip tone="magenta">Official</Chip>
-                  : <Chip tone="slate">Community</Chip>}
-                <span className={cx("font-display text-[15px] font-bold", isAdmin ? "text-[#e8f1fb]" : "text-[#8fa3bd]")}>{r.slateDate}</span>
-                <span className="flex gap-1">
-                  {r.sports.map((s) => (
-                    <span key={s} className={cx("clip-tag border px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em]", isAdmin ? "border-[#39d5ff]/25 bg-[#39d5ff]/8 text-[#39d5ff]" : "border-white/10 bg-white/[0.04] text-[#5f7089]")}>{s}</span>
+                <span className="font-display text-[16px] font-bold text-[#e8f1fb]">
+                  {(() => {
+                    const [year, month, day] = group.date.split("-").map(Number);
+                    const localDate = new Date(year, month - 1, day);
+                    return Number.isNaN(localDate.getTime()) ? group.date : localDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+                  })()}
+                </span>
+                <Chip tone="amber">{group.runs.length} run{group.runs.length === 1 ? "" : "s"}</Chip>
+                <span className="flex flex-wrap gap-1">
+                  {groupSports.map((sport) => (
+                    <span key={sport} className="clip-tag border border-[#39d5ff]/25 bg-[#39d5ff]/8 px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em] text-[#39d5ff]">{sport}</span>
                   ))}
                 </span>
-                {kind === "failed" && <Chip tone="red">FAILED</Chip>}
-                {kind === "nothing-new" && <Chip tone="cyan">NOTHING NEW · {standing} standing</Chip>}
-                {kind !== "nothing-new" && playRp.length === 0 && r.status === "completed" && <Chip tone="amber">PASS · no play</Chip>}
-                {kind === "released" && standing > 0 && <Chip tone="cyan">+{standing} standing</Chip>}
-                {leanCount > 0 && <Chip tone="violet">{leanCount} lean{leanCount === 1 ? "" : "s"}</Chip>}
-                {freshPlays.length > 0 && (
-                  <span className="font-mono text-[11px] font-bold">
-                    <span className="text-[#37ff8b]">{rw}W</span>
-                    <span className="text-[#3d4c63]"> – </span>
-                    <span className="text-[#ff4757]">{rl}L</span>
-                    {rg.length > 0 && (
-                      <span className={cx("ml-2", rpnl >= 0 ? "text-[#37ff8b]" : "text-[#ff4757]")}>
-                        {rpnl >= 0 ? "+" : ""}{rpnl.toFixed(1)}u
-                      </span>
-                    )}
-                  </span>
-                )}
-                <ChevronDown className={cx("ml-auto h-4 w-4 text-[#5f7089] transition-transform", open && "rotate-180")} />
+                {section === "ledger" ? (
+                  <Chip tone="green">{newPickKeys.size} new pick{newPickKeys.size === 1 ? "" : "s"}</Chip>
+                ) : carriedKeys.size > 0 ? (
+                  <Chip tone="cyan">{carriedKeys.size} carried reference{carriedKeys.size === 1 ? "" : "s"}</Chip>
+                ) : null}
+                <ChevronDown className={cx("ml-auto h-4 w-4 shrink-0 text-[#5f7089] transition-transform", groupOpen && "rotate-180")} />
               </button>
 
-              {open && (
-                <div className={cx("border-t border-white/6 px-4 py-4", !isAdmin && "bg-white/[0.01]")}>
-                  {r.council?.headline && (
-                    <div className="mb-4 flex items-start gap-3 border-l-2 border-[#ff3d81]/50 pl-3">
-                      <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#ff3d81]" />
-                      <div>
-                        <div className={cx("font-display text-[14px] font-bold", isAdmin ? "text-[#e8f1fb]" : "text-[#8fa3bd]")}>{r.council.headline}</div>
-                        <div className="text-[12px] leading-relaxed text-[#8fa3bd]">{r.council.memo}</div>
-                        {r.council.avoided?.length ? (
-                          <ul className="mt-2 space-y-0.5">
-                            {r.council.avoided.slice(0, 6).map((a) => (
-                              <li key={a} className="font-mono text-[10px] leading-snug text-[#5f7089]">· {a}</li>
+              {groupOpen && (
+                <div className="space-y-3 border-t border-white/6 p-3 sm:p-4">
+                  {group.runs.map((r) => {
+                    const isAdmin = !!r.isViewerRun;
+                    const rp = r.predictions;
+                    // For per-run display, only count picks whose dedupeKey first appeared in THIS run
+                    const seenInRun = new Set<string>();
+                    const uniqueRp = rp.filter((pick) => {
+                      const key = pick.dedupeKey || String(pick.id);
+                      if (pick.carried) return true; // carried = shown but not re-counted
+                      if (seenInRun.has(key)) return false;
+                      seenInRun.add(key);
+                      return true;
+                    });
+                    const playRp = rp.filter((pick) => pick.units > 0);
+                    const leanCount = rp.length - playRp.length;
+                    const kind = runKind(r);
+                    const standing = rp.filter((pick) => pick.carried).length;
+                    const freshPlays = playRp.filter((pick) => !pick.carried);
+                    const rg = uniqueRp.filter((pick) => pick.units > 0 && pick.outcome !== "pending" && !pick.carried);
+                    const rw = rg.filter((pick) => pick.outcome === "win").length;
+                    const rl = rg.filter((pick) => pick.outcome === "loss").length;
+                    const rpnl = uniqueRp.filter((pick) => pick.units > 0 && !pick.carried).reduce((sum, pick) => sum + profit(pick), 0);
+                    const runTime = r.createdAt && !Number.isNaN(new Date(r.createdAt).getTime())
+                      ? new Date(r.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                      : null;
+                    return (
+                      <section
+                        key={r.id}
+                        className={cx("overflow-hidden rounded-md border border-white/8", !isAdmin && "border-l-2 border-l-[#3d4c63]/50")}
+                      >
+                        <div className={cx(
+                          "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3",
+                          isAdmin ? "bg-white/[0.025]" : "bg-white/[0.015] opacity-90",
+                        )}>
+                          <span className="font-mono text-[11px] font-bold text-[#3d4c63]">RUN #{r.id}</span>
+                          {isAdmin ? <Chip tone="magenta">Official</Chip> : <Chip tone="slate">Community</Chip>}
+                          <span className="flex gap-1">
+                            {r.sports.map((sport) => (
+                              <span key={sport} className={cx("clip-tag border px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em]", isAdmin ? "border-[#39d5ff]/25 bg-[#39d5ff]/8 text-[#39d5ff]" : "border-white/10 bg-white/[0.04] text-[#5f7089]")}>{sport}</span>
                             ))}
-                          </ul>
-                        ) : null}
-                      </div>
-                    </div>
-                  )}
-
-                  {rp.length > 0 ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[720px] border-collapse font-mono text-[11px]">
-                        <thead>
-                          <tr className="text-left text-[9px] uppercase tracking-[0.2em] text-[#3d4c63]">
-                            <th className="pb-2 pr-3">#</th>
-                            <th className="pb-2 pr-3">market</th>
-                            <th className="pb-2 pr-3">pick</th>
-                            <th className="pb-2 pr-3">matchup</th>
-                            <th className="pb-2 pr-3 text-right">odds</th>
-                            <th className="pb-2 pr-3 text-right">win%</th>
-                            <th className="pb-2 pr-3 text-right">stake</th>
-                            <th className="pb-2 pr-3 text-right">result</th>
-                            <th className="pb-2 pr-3 text-right">final</th>
-                            <th className="pb-2 text-right">my bet</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rp.map((p) => {
-                            const firstStakeRun = p.dedupeKey ? firstStakes.get(p.dedupeKey) : null;
-                            const isDuplicate = firstStakeRun && firstStakeRun.id !== r.id;
-                            const firstWasAdmin = firstStakeRun?.isViewerRun;
-                            
-                            // If an Official run re-selects a pick first ran by Community,
-                            // we show it as a duplicate in the Official run too.
-                            const mine = betsByPred.get(p.id);
-                            return (
-                              <Fragment key={p.id}>
-                              <tr
-                                className={cx(
-                                  "border-t border-white/5",
-                                  isDuplicate ? "text-[#5f7089] opacity-50" :
-                                  !isAdmin ? "text-[#8fa3bd]" : "text-[#b8c6da]",
-                                )}
-                              >
-                                <td className="py-2 pr-3 text-[#3d4c63]">
-                                  {isDuplicate ? (
-                                    <span title={`already staked on run #${firstStakeRun?.id}`}>
-                                      <Star className={cx("inline h-3 w-3", firstWasAdmin ? "text-[#ff3d81]" : "text-[#39d5ff]") } />
-                                    </span>
-                                  ) : (
-                                    p.sortOrder + 1
-                                  )}
-                                </td>
-                                <td className="py-2 pr-3"><CategoryChip category={p.category} /></td>
-                                <td className="max-w-[260px] py-2 pr-3">
-                                  <span className={cx(
-                                    "font-sans text-[12px] font-semibold",
-                                    isDuplicate ? "text-[#5f7089] line-through" :
-                                    !isAdmin ? "text-[#8fa3bd]" : "text-[#e8f1fb]",
-                                  )}>
-                                    {p.pick}
-                                  </span>
-                                  {isDuplicate && (
-                                    <span className="ml-2 font-mono text-[8px] uppercase tracking-wider text-[#8fa3bd]">
-                                      staked on #{firstStakeRun?.id} {firstWasAdmin ? "(Official)" : "(Community)"}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className={cx("py-2 pr-3", !isAdmin ? "text-[#5f7089]" : "text-[#8fa3bd]")}>{p.matchup}</td>
-                                <td className="py-2 pr-3 text-right text-[#ffb020]" title={isModelPriced(p) ? "model price floor — your book sets the real number" : "sportsbook price"}>
-                                  {fmtOdds(p.odds)}
-                                  {isModelPriced(p) && <sup className="ml-0.5 text-[7px] font-bold uppercase text-[#ffb020]/70">model</sup>}
-                                </td>
-                                <td className="py-2 pr-3 text-right text-[#39d5ff]" title={p.modelProb != null ? "estimated win probability" : "legacy confidence score (not a probability)"}>
-                                  {p.modelProb != null ? `${(p.modelProb * 100).toFixed(0)}%` : <span className="text-[#5f7089]">{p.confidence.toFixed(0)}*</span>}
-                                </td>
-                                <td className="py-2 pr-3 text-right">
-                                  {p.units === 0 ? <Chip tone="violet" className="!tracking-[0.1em]">LEAN</Chip> : `${p.units.toFixed(2).replace(/\.?0+$/, "")}u`}
-                                </td>
-                                <td className="py-2 pr-3 text-right"><OutcomeChip outcome={p.outcome} /></td>
-                                <td className="py-2 pr-3 text-right text-[#5f7089]">{p.finalScore ?? "—"}</td>
-                                <td className="py-2 text-right">
-                                  <button
-                                    onClick={() => setEditingId(editingId === p.id ? null : p.id)}
-                                    className={cx(
-                                      "whitespace-nowrap rounded border px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em]",
-                                      mine ? "border-[#37ff8b]/40 bg-[#37ff8b]/10 text-[#37ff8b]" : "border-white/15 text-[#8fa3bd] hover:border-[#37ff8b]/40 hover:text-[#37ff8b]",
-                                    )}
-                                    title={mine ? "edit your tracked bet" : "log that you bet this"}
-                                  >
-                                    {mine ? `✓ ${mine.stake}u` : "+ bet"}
-                                  </button>
-                                </td>
-                              </tr>
-                              {editingId === p.id && (
-                                <tr className="border-t border-white/5">
-                                  <td colSpan={10} className="pb-3 pt-1">
-                                    <div className="max-w-xl">
-                                      <BetControl
-                                        compact
-                                        defaultOpen
-                                        pick={{ id: p.id, odds: p.odds, units: p.units, outcome: p.outcome, modelProb: p.modelProb, priceSource: p.priceSource, minPrice: p.minPrice }}
-                                        bet={mine}
-                                        onSave={onSaveBet}
-                                        onRemove={onRemoveBet}
-                                        onDone={() => setEditingId(null)}
-                                      />
-                                    </div>
-                                  </td>
-                                </tr>
+                          </span>
+                          {runTime && <span className="font-mono text-[9px] text-[#5f7089]">{runTime}</span>}
+                          {kind === "failed" && <Chip tone="red">FAILED</Chip>}
+                          {kind === "nothing-new" && <Chip tone="cyan">NOTHING NEW · {standing} standing</Chip>}
+                          {kind !== "nothing-new" && playRp.length === 0 && r.status === "completed" && <Chip tone="amber">PASS · no play</Chip>}
+                          {kind === "released" && standing > 0 && <Chip tone="cyan">+{standing} standing</Chip>}
+                          {leanCount > 0 && <Chip tone="violet">{leanCount} lean{leanCount === 1 ? "" : "s"}</Chip>}
+                          {freshPlays.length > 0 && (
+                            <span className="font-mono text-[11px] font-bold">
+                              <span className="text-[#37ff8b]">{rw}W</span>
+                              <span className="text-[#3d4c63]"> – </span>
+                              <span className="text-[#ff4757]">{rl}L</span>
+                              {rg.length > 0 && (
+                                <span className={cx("ml-2", rpnl >= 0 ? "text-[#37ff8b]" : "text-[#ff4757]")}>
+                                  {rpnl >= 0 ? "+" : ""}{rpnl.toFixed(1)}u
+                                </span>
                               )}
-                              </Fragment>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5f7089]">
-                      {r.status === "running"
-                        ? "cluster still thinking"
-                        : r.status === "failed"
-                          ? "this run failed before it released anything — the agent transcript below may say why"
-                        : r.council?.noPlay
-                          ? "the council passed — nothing cleared the bar. See the near-misses above."
-                          : "no bets released"}
-                    </div>
-                  )}
+                            </span>
+                          )}
+                        </div>
 
-                  {r.trace.length > 0 && (
-                    <details className="mt-4">
-                      <summary className="cursor-pointer font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#5f7089] hover:text-[#d7e3f0]">
-                        agent transcript ({r.trace.length} entries)
-                      </summary>
-                      <div className="mt-2 max-h-64 space-y-1 overflow-y-auto border border-white/8 bg-[#05080f] p-3 font-mono text-[10.5px] leading-relaxed text-[#8fa3bd]">
-                        {r.trace.map((t, i) => (
-                          <div key={i}>
-                            <span className="font-bold text-[#39d5ff]">[{t.agent}]</span> {t.message}
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  )}
+                        <div className={cx("border-t border-white/6 px-4 py-4", !isAdmin && "bg-white/[0.01]")}>
+                          {section === "log" && standing > 0 && (
+                            <div className="mb-4 rounded border border-[#39d5ff]/20 bg-[#39d5ff]/[0.045] px-3 py-2">
+                              <div className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#39d5ff]">
+                                Earlier Ledger picks · reference only
+                              </div>
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#8fa3bd]">
+                                These picks were first released by an earlier Ledger run and are shown because this run selected them again. They are not new picks and are not counted again in the record or units P/L.
+                              </p>
+                            </div>
+                          )}
+                          {r.council?.headline && (
+                            <div className="mb-4 flex items-start gap-3 border-l-2 border-[#ff3d81]/50 pl-3">
+                              <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#ff3d81]" />
+                              <div>
+                                <div className={cx("font-display text-[14px] font-bold", isAdmin ? "text-[#e8f1fb]" : "text-[#8fa3bd]")}>{r.council.headline}</div>
+                                <div className="text-[12px] leading-relaxed text-[#8fa3bd]">{r.council.memo}</div>
+                                {r.council.avoided?.length ? (
+                                  <ul className="mt-2 space-y-0.5">
+                                    {r.council.avoided.slice(0, 6).map((a) => (
+                                      <li key={a} className="font-mono text-[10px] leading-snug text-[#5f7089]">· {a}</li>
+                                    ))}
+                                  </ul>
+                                ) : null}
+                              </div>
+                            </div>
+                          )}
+
+                          {rp.length > 0 ? (
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[720px] border-collapse font-mono text-[11px]">
+                                <thead>
+                                  <tr className="text-left text-[9px] uppercase tracking-[0.2em] text-[#3d4c63]">
+                                    <th className="pb-2 pr-3">#</th>
+                                    <th className="pb-2 pr-3">market</th>
+                                    <th className="pb-2 pr-3">pick</th>
+                                    <th className="pb-2 pr-3">matchup</th>
+                                    <th className="pb-2 pr-3 text-right">odds</th>
+                                    <th className="pb-2 pr-3 text-right">win%</th>
+                                    <th className="pb-2 pr-3 text-right">stake</th>
+                                    <th className="pb-2 pr-3 text-right">result</th>
+                                    <th className="pb-2 pr-3 text-right">final</th>
+                                    <th className="pb-2 text-right">my bet</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {rp.map((pick) => {
+                                    const firstStakeRun = pick.dedupeKey ? firstStakes.get(pick.dedupeKey) : null;
+                                    const isDuplicate = firstStakeRun && firstStakeRun.id !== r.id;
+                                    const firstWasAdmin = firstStakeRun?.isViewerRun;
+                                    const mine = betsByPred.get(pick.id);
+                                    return (
+                                      <Fragment key={pick.id}>
+                                        <tr className={cx(
+                                          "border-t border-white/5",
+                                          isDuplicate ? "text-[#5f7089] opacity-50" :
+                                          !isAdmin ? "text-[#8fa3bd]" : "text-[#b8c6da]",
+                                        )}>
+                                          <td className="py-2 pr-3 text-[#3d4c63]">
+                                            {isDuplicate ? (
+                                              <span title={`already staked on run #${firstStakeRun?.id}`}>
+                                                <Star className={cx("inline h-3 w-3", firstWasAdmin ? "text-[#ff3d81]" : "text-[#39d5ff]")} />
+                                              </span>
+                                            ) : pick.sortOrder + 1}
+                                          </td>
+                                          <td className="py-2 pr-3"><CategoryChip category={pick.category} /></td>
+                                          <td className="max-w-[260px] py-2 pr-3">
+                                            <span className={cx("font-sans text-[12px] font-semibold", isDuplicate ? "text-[#5f7089] line-through" : !isAdmin ? "text-[#8fa3bd]" : "text-[#e8f1fb]")}>
+                                              {pick.pick}
+                                            </span>
+                                            {pick.carried && <span className="ml-2 font-mono text-[8px] uppercase tracking-wider text-[#39d5ff]">carried reference</span>}
+                                            {isDuplicate && (
+                                              <span className="ml-2 font-mono text-[8px] uppercase tracking-wider text-[#8fa3bd]">
+                                                staked on #{firstStakeRun?.id} {firstWasAdmin ? "(Official)" : "(Community)"}
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className={cx("py-2 pr-3", !isAdmin ? "text-[#5f7089]" : "text-[#8fa3bd]")}>{pick.matchup}</td>
+                                          <td className="py-2 pr-3 text-right text-[#ffb020]" title={isModelPriced(pick) ? "model price floor — your book sets the real number" : "sportsbook price"}>
+                                            {fmtOdds(pick.odds)}
+                                            {isModelPriced(pick) && <sup className="ml-0.5 text-[7px] font-bold uppercase text-[#ffb020]/70">model</sup>}
+                                          </td>
+                                          <td className="py-2 pr-3 text-right text-[#39d5ff]" title={pick.modelProb != null ? "estimated win probability" : "legacy confidence score (not a probability)"}>
+                                            {pick.modelProb != null ? `${(pick.modelProb * 100).toFixed(0)}%` : <span className="text-[#5f7089]">{pick.confidence.toFixed(0)}*</span>}
+                                          </td>
+                                          <td className="py-2 pr-3 text-right">
+                                            {pick.units === 0 ? <Chip tone="violet" className="!tracking-[0.1em]">LEAN</Chip> : `${pick.units.toFixed(2).replace(/\.?0+$/, "")}u`}
+                                          </td>
+                                          <td className="py-2 pr-3 text-right"><OutcomeChip outcome={pick.outcome} /></td>
+                                          <td className="py-2 pr-3 text-right text-[#5f7089]">{pick.finalScore ?? "—"}</td>
+                                          <td className="py-2 text-right">
+                                            <button
+                                              onClick={() => setEditingId(editingId === pick.id ? null : pick.id)}
+                                              className={cx("whitespace-nowrap rounded border px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em]", mine ? "border-[#37ff8b]/40 bg-[#37ff8b]/10 text-[#37ff8b]" : "border-white/15 text-[#8fa3bd] hover:border-[#37ff8b]/40 hover:text-[#37ff8b]")}
+                                              title={mine ? "edit your tracked bet" : "log that you bet this"}
+                                            >
+                                              {mine ? `✓ ${mine.stake}u` : "+ bet"}
+                                            </button>
+                                          </td>
+                                        </tr>
+                                        {editingId === pick.id && (
+                                          <tr className="border-t border-white/5">
+                                            <td colSpan={10} className="pb-3 pt-1">
+                                              <div className="max-w-xl">
+                                                <BetControl
+                                                  compact
+                                                  defaultOpen
+                                                  pick={{ id: pick.id, odds: pick.odds, units: pick.units, outcome: pick.outcome, modelProb: pick.modelProb, priceSource: pick.priceSource, minPrice: pick.minPrice }}
+                                                  bet={mine}
+                                                  onSave={onSaveBet}
+                                                  onRemove={onRemoveBet}
+                                                  onDone={() => setEditingId(null)}
+                                                />
+                                              </div>
+                                            </td>
+                                          </tr>
+                                        )}
+                                      </Fragment>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : (
+                            <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5f7089]">
+                              {r.status === "running"
+                                ? "cluster still thinking"
+                                : r.status === "failed"
+                                  ? "this run failed before it released anything — the agent transcript below may say why"
+                                  : r.council?.noPlay
+                                    ? "the council passed — nothing cleared the bar. See the near-misses above."
+                                    : "no bets released"}
+                            </div>
+                          )}
+
+                          {r.trace.length > 0 && (
+                            <details className="mt-4">
+                              <summary className="cursor-pointer font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#5f7089] hover:text-[#d7e3f0]">
+                                agent transcript ({r.trace.length} entries)
+                              </summary>
+                              <div className="mt-2 max-h-64 space-y-1 overflow-y-auto border border-white/8 bg-[#05080f] p-3 font-mono text-[10.5px] leading-relaxed text-[#8fa3bd]">
+                                {r.trace.map((trace, i) => (
+                                  <div key={i}>
+                                    <span className="font-bold text-[#39d5ff]">[{trace.agent}]</span> {trace.message}
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
                 </div>
               )}
             </Panel>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isLogRun, ledgerCount, runKind, splitRuns, type RunLike } from "../src/components/ledger";
+import { groupRunsByDate, isLogRun, ledgerCount, runKind, splitRuns, type RunLike } from "../src/components/ledger";
 
 const fresh = { carried: false };
 const standing = { carried: true };
@@ -72,4 +72,18 @@ test("the Ledger badge counts finished runs that released something — not pass
     2,
   );
   assert.equal(ledgerCount([]), 0);
+});
+
+
+test("date grouping puts separately-run sports together without merging or reordering their runs", () => {
+  const runs = [
+    { ...run({ productive: true, predictions: [fresh] }), slateDate: "2026-12-09", sports: ["nba"] },
+    { ...run({ productive: true, predictions: [fresh] }), slateDate: "2026-12-09", sports: ["nhl"] },
+    { ...run({ productive: true, predictions: [fresh] }), slateDate: "2026-12-08", sports: ["nfl"] },
+  ];
+  const grouped = groupRunsByDate(runs);
+  assert.deepEqual(grouped.map((g) => g.date), ["2026-12-09", "2026-12-08"]);
+  assert.deepEqual(grouped.map((g) => g.runs.map((r) => r.sports[0])), [["nba", "nhl"], ["nfl"]]);
+  assert.equal(grouped.flatMap((g) => g.runs).length, runs.length, "grouping keeps each original run exactly once");
+  assert.deepEqual(groupRunsByDate([]), []);
 });

@@ -39,6 +39,57 @@ export interface ForecastMoneylines {
   source: "book" | "fair";
 }
 
+export interface PregameMoneylineSnapshot {
+  homeML: number | null;
+  awayML: number | null;
+  provider: string | null;
+  source: "feed" | "saved" | "unavailable";
+}
+
+/**
+ * Moneyline display for the Tonight's Board. Before kickoff, prefer the latest
+ * sportsbook feed and fall back to the saved forecast snapshot. Once a game is
+ * live/final, only show the saved pregame snapshot — never relabel an in-game
+ * feed price as a pregame price.
+ */
+export function pregameMoneylineSnapshot(input: {
+  status: "pre" | "in" | "post";
+  currentHomeML?: number | null;
+  currentAwayML?: number | null;
+  currentProvider?: string | null;
+  savedHomeML?: number | null;
+  savedAwayML?: number | null;
+  savedProvider?: string | null;
+}): PregameMoneylineSnapshot {
+  const savedHome = input.savedHomeML ?? null;
+  const savedAway = input.savedAwayML ?? null;
+  const hasSavedPair = savedHome != null && savedAway != null;
+
+  const savedSnapshot = (): PregameMoneylineSnapshot => ({
+    homeML: hasSavedPair ? savedHome : null,
+    awayML: hasSavedPair ? savedAway : null,
+    provider: hasSavedPair ? input.savedProvider ?? null : null,
+    source: hasSavedPair ? "saved" : "unavailable",
+  });
+
+  // Once a game starts, never use the live feed for a pregame label.
+  if (input.status !== "pre") return savedSnapshot();
+
+  const currentHome = input.currentHomeML ?? null;
+  const currentAway = input.currentAwayML ?? null;
+  // Keep both sides from one quote/source; never stitch together partial lines.
+  if (currentHome != null && currentAway != null) {
+    return {
+      homeML: currentHome,
+      awayML: currentAway,
+      provider: input.currentProvider ?? null,
+      source: "feed",
+    };
+  }
+
+  return savedSnapshot();
+}
+
 /**
  * Moneylines for a graded forecast. Prefer the exact pregame sportsbook snapshot; older rows did not
  * save raw prices, so fall back to the no-vig probabilities already stored for the forecast's picked side.
