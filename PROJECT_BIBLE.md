@@ -9,8 +9,8 @@
 | **Repo** | https://github.com/n0nam3-bot/Sports (public, single branch `main`) |
 | **Release** | v5.8.1 candidate — Pregame Market Recovery + BET Calibration (application marker in `src/lib/release.ts`; engine v5 · playbook v6). |
 | **Project Bible updated** | 2026-12-09 |
-| **Verified public source baseline for this delivery** | `73b8469fcd580dd23e530d2a22ba1b27e3677b1e` (`main`, full SHA resolved from the public commit patch). This is the base SHA used to prepare this package, not a predicted extraction SHA. Resolve a fresh SHA at the start of every task. |
-| **Last recorded application health** | Source inventory after v5.8.1: 311 test declarations across 24 test files. Focused new snapshot / Ledger BET tests: 8 / 8 passed in the dependency-free TypeScript transpiled Node harness; changed TS/TSX syntax transpilation, full dependency-backed suite, app/test typechecks, Next build and lint are tracked separately in `LAST_DELIVERY.json`. Live DB, Vercel and phone acceptance remain pending. |
+| **Verified public source baseline for this delivery** | `742f303a38475eb1f8ca109d7736885941e645e8` (`main`, full SHA from the v5.8.1 extraction commit patch). This is the base SHA used to prepare the TypeScript build correction, not a predicted extraction SHA. Resolve a fresh SHA at the start of every task. |
+| **Last recorded application health** | Source inventory after v5.8.1: 311 test declarations across 24 test files. Focused new snapshot / Ledger BET tests: 8 / 8 passed in the dependency-free TypeScript transpiled Node harness. The first Vercel attempt compiled the app but failed TypeScript at `scoreboard-view.tsx:52:32` because `MoneylineBetSummary` lacked a component-level type import; the follow-on package adds it and passes a targeted strict type-contract check plus TSX syntax transpilation. Full project typechecks, Next build, lint, live DB, post-fix Vercel and phone acceptance remain pending. |
 | **Current infrastructure status** | The deletion-capable upload workflow and `NEONSLIP_GITHUB_TOKEN` secret are active; the 23 obsolete root scripts were removed. The short `scripts/vercel-ignore-build.sh` Vercel filter is installed, and the owner confirmed its corrected configuration deployment passed. Actual docs/upload-only skip and application-change build outcomes remain unverified. |
 
 **Source verification — do this first.** Resolve the current full `main` SHA before every task. Prefer Git transport (`git ls-remote` / clone). If sandbox Git transport fails, use a cache-busted GitHub `commit/main.patch` to identify the full SHA, then read complete SHA-pinned files through `raw.githubusercontent.com` / the public GitHub repository. Compare the current source with this baseline and the latest Bible changelog. Never ask the owner to upload the repository archive or a previously delivered update ZIP. If public source retrieval itself is unavailable, stop and explain the access limitation rather than guessing or asking for a full repository upload.
@@ -787,6 +787,17 @@ Severity: **Medium** = user-visible inconsistency or unfinished work · **Low** 
 - Release:   <version if bumped>
 - Left open: <what remains, and which K-/roadmap items it touches>
 ```
+
+### 2026-12-09 — v5.8.1 Scoreboard TypeScript build correction
+- Base main SHA: `742f303a38475eb1f8ca109d7736885941e645e8` (the extraction commit used by the failed Vercel deployment).
+- Changed: `src/components/scoreboard-view.tsx` · `HANDOFF.md` · `PROJECT_BIBLE.md` · `docs/quality/TESTING_AND_ACCEPTANCE.md` · `docs/operations/LAST_DELIVERY.json`.
+- Why: the owner supplied a Vercel build log. Next.js production compilation completed, but TypeScript failed at `scoreboard-view.tsx:52:32` because `MoneylineBetSummary` was used without a local type import.
+- Fix: add `import type { MoneylineBetSummary } from "@/lib/scoreboard-bets";`. The interface is exported by that module and already feeds the `ScoreboardC.moneylineBets` API contract through `src/components/types.ts`. This is erased at runtime; no UI, API, data, engine, selection or betting behaviour changes. Keep v5.8.1; no release marker bump is required for this compile-only correction.
+- Verified: targeted `tsc --strict --noEmit` import/contract check passed; `scoreboard-view.tsx` TypeScript syntax transpilation passed with zero diagnostics. Full repo typecheck / tests / Next build / ESLint were not run locally because dependencies are absent. The owner-reported original Vercel build failed exactly as described; post-fix Vercel verification is pending.
+- Actions extraction: pending owner upload of this delta ZIP to `uploads/` and confirmation that Actions extracts and removes it.
+- Vercel: FAILED on source commit `742f303` at TypeScript checking; this package fixes the reported error. Confirm the next deployment reaches a successful build before calling v5.8.1 deployed.
+- Release: v5.8.1 unchanged · engine v5 unchanged · playbook v6 unchanged.
+- Left open: verify post-fix Vercel build and `/api/version`, `/api/health`; then complete live pregame snapshot / post-kickoff restore, Ledger BET aggregate and phone acceptance from the preceding v5.8.1 entry.
 
 ### 2026-12-09 — Pregame Market Recovery + BET Calibration (v5.8.1 candidate)
 - Base main SHA: `73b8469fcd580dd23e530d2a22ba1b27e3677b1e`.

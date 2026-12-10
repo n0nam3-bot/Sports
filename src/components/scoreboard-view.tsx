@@ -5,6 +5,7 @@ import { RefreshCw, Target } from "lucide-react";
 import { forecastMoneylines, MIN_PAIRED, type Score, type Verdict } from "@/lib/forecast";
 import { formatAmerican } from "@/lib/edge";
 import type { DailyJobC, ScoreboardC } from "./types";
+import type { MoneylineBetSummary } from "@/lib/scoreboard-bets";
 import { ownerFetch } from "./keys";
 import { Chip, Panel, cx } from "./ui";
 

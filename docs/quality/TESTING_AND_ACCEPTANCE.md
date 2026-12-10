@@ -37,6 +37,14 @@ These are historical results. Each delivery must report commands actually run in
 
 See PROJECT_BIBLE §15 for scenario details and mutation-testing lessons.
 
+## v5.8.1 Scoreboard TypeScript build correction
+
+- The first Vercel deployment attempt for source commit `742f303a38475eb1f8ca109d7736885941e645e8` completed the Next.js production compilation, then failed TypeScript at `src/components/scoreboard-view.tsx:52:32` with `Cannot find name 'MoneylineBetSummary'`.
+- The component uses the exported `MoneylineBetSummary` interface in two helper signatures. It must import the type explicitly from `@/lib/scoreboard-bets`; `src/components/types.ts` importing the same type for `ScoreboardC` does not place that identifier in the component's scope.
+- The correction is an `import type` only, erased from the runtime bundle. It must not alter scoreboard data, rendering, Ledger queries, forecast calibration or betting behaviour.
+- Targeted validation in the preparation sandbox: strict no-emit type check of the actual exported `MoneylineBetSummary` contract passed; `scoreboard-view.tsx` syntax transpilation passed with zero diagnostics.
+- Full `npm run typecheck`, `npm test`, `npm run typecheck:tests`, `npm run build` and `npm run lint` were not run locally because the project dependencies are unavailable. A fresh Vercel build after extraction is the required full application TypeScript / production-build verification. Do not treat the original failed build as a pass.
+
 ## Infrastructure acceptance
 
 Before shipping an update-pipeline change:
