@@ -9,14 +9,10 @@ import type { BetC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import { groupRunsByDate, predictionsForSection, runKind, splitRuns, toggleExpandedDate } from "./ledger";
+import { groupRunsByDate, predictionProfitUnits, predictionsForSection, runKind, splitRuns, summarizeDailyLedger, toggleExpandedDate } from "./ledger";
 import { LedgerExport } from "./ledger-export";
 
-function profit(p: PredC): number {
-  if (p.outcome === "win") return p.units * (p.odds > 0 ? p.odds / 100 : 100 / -p.odds);
-  if (p.outcome === "loss") return -p.units;
-  return 0;
-}
+const profit = predictionProfitUnits;
 
 function StatBlock({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
@@ -360,11 +356,15 @@ export default function RunsView({
           const groupOpen = expandedDate === group.date;
           const sportSet = new Set(group.runs.flatMap((run) => run.sports));
           const groupSports = [...sportSet].sort();
+          const datePredictions = group.runs.flatMap((run) => run.predictions).filter((pick) =>
+            matchesEngine(pick) && (!sportFilter || pick.sport.toLowerCase() === sportFilter),
+          );
           const newPickKeys = new Set(
-            group.runs.flatMap((run) => run.predictions)
+            datePredictions
               .filter((pick) => !pick.carried)
               .map((pick) => pick.dedupeKey || String(pick.id)),
           );
+          const dailyStats = summarizeDailyLedger(datePredictions);
           const carriedKeys = new Set(
             group.runs.flatMap((run) => run.predictions)
               .filter((pick) => pick.carried)
@@ -391,7 +391,17 @@ export default function RunsView({
                   ))}
                 </span>
                 {section === "ledger" ? (
-                  <Chip tone="green">{newPickKeys.size} new pick{newPickKeys.size === 1 ? "" : "s"}</Chip>
+                  <>
+                    <Chip tone="green">{newPickKeys.size} new pick{newPickKeys.size === 1 ? "" : "s"}</Chip>
+                    {dailyStats.picks > 0 && (
+                      <Chip tone={dailyStats.unitPnl >= 0 ? "green" : "red"} className="!tracking-[0.08em]">
+                        W–L {dailyStats.wins}–{dailyStats.losses} · NET {dailyStats.unitPnl > 0 ? "+" : ""}{dailyStats.unitPnl.toFixed(1)}u
+                      </Chip>
+                    )}
+                    {dailyStats.pending > 0 && <Chip tone="amber">{dailyStats.pending} pending</Chip>}
+                    {dailyStats.pushes > 0 && <Chip tone="slate">{dailyStats.pushes} push{dailyStats.pushes === 1 ? "" : "es"}</Chip>}
+                    {dailyStats.voids > 0 && <Chip tone="slate">{dailyStats.voids} void{dailyStats.voids === 1 ? "" : "s"}</Chip>}
+                  </>
                 ) : carriedKeys.size > 0 ? (
                   <Chip tone="cyan">{carriedKeys.size} carried reference{carriedKeys.size === 1 ? "" : "s"}</Chip>
                 ) : null}

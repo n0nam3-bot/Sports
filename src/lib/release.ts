@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.10.2",
-  name: "Ledger Carry Reference Visibility",
+  version: "5.10.3",
+  name: "Daily Ledger Performance and Three-Discipline Shadow Comparison",
   built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -81,12 +81,14 @@ export const RELEASE = {
     teamForecastPregameMoneylineSnapshots: true,
     // strategy evidence (5.10.0)
     standardLooseShadowCards: true,
+    strictStandardLooseShadowCards: true,
     reviewerTrimVetoShadowOutcomes: true,
     preReviewCandidateEligibilityTracking: true,
     shadowSettlementUsesProductionGradingRules: true,
     shadowRosterAggregateOnly: true,
     shadowBookPricedYieldOnly: true,
     shadowInsertTimestampDateContract: true,
+    dailyLedgerWinLossAndUnits: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

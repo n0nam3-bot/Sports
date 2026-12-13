@@ -22,6 +22,68 @@ export interface RunLike {
 
 export type LedgerSection = "ledger" | "log";
 
+export interface LedgerPerformancePick {
+  id: number;
+  dedupeKey?: string;
+  carried?: boolean;
+  units: number;
+  odds: number;
+  outcome: string;
+}
+
+export interface DailyLedgerPerformance {
+  /** Unique fresh positive-unit picks, including pending and non-decisive settlements. */
+  picks: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  voids: number;
+  pending: number;
+  /** Suggested-stake profit/loss in units; pushes, voids and pending do not move it. */
+  unitPnl: number;
+}
+
+/**
+ * Profit/loss for one positive-unit Ledger pick at its stored American price.
+ * This is the same suggested-stake convention used by the Ledger's overall strip;
+ * actual placed stakes/prices remain in My Bets.
+ */
+export function predictionProfitUnits(pick: Pick<LedgerPerformancePick, "units" | "odds" | "outcome">): number {
+  if (pick.outcome === "win") {
+    if (!Number.isFinite(pick.odds) || pick.odds === 0) return 0;
+    return pick.units * (pick.odds > 0 ? pick.odds / 100 : 100 / Math.abs(pick.odds));
+  }
+  if (pick.outcome === "loss") return -pick.units;
+  return 0;
+}
+
+/**
+ * Summarise one slate date across all its runs. Carried references, zero-unit
+ * leans and duplicate dedupe keys never contribute. Only decisive wins/losses
+ * form W-L; pushes, voids and pending picks are reported separately.
+ */
+export function summarizeDailyLedger(predictions: readonly LedgerPerformancePick[]): DailyLedgerPerformance {
+  const summary: DailyLedgerPerformance = {
+    picks: 0, wins: 0, losses: 0, pushes: 0, voids: 0, pending: 0, unitPnl: 0,
+  };
+  const seen = new Set<string>();
+  for (const pick of predictions) {
+    if (pick.carried || !Number.isFinite(pick.units) || pick.units <= 0) continue;
+    const key = pick.dedupeKey?.trim() || String(pick.id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    summary.picks++;
+    if (pick.outcome === "win") summary.wins++;
+    else if (pick.outcome === "loss") summary.losses++;
+    else if (pick.outcome === "push") summary.pushes++;
+    else if (pick.outcome === "void") summary.voids++;
+    else summary.pending++;
+    summary.unitPnl += predictionProfitUnits(pick);
+  }
+  return summary;
+}
+
+
 /**
  * The daily Prediction Ledger shows each pick only where it was first released.
  * Repeat-only references remain visible in Log for run-history context.

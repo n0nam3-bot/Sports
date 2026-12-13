@@ -21,7 +21,7 @@ Browser / War Room
       → bounded reviewer checks (optional LLM; only explicit KEEP earns reviewer backing)
       → selection, staking, correlation and lean gates
       → actual run / picks / forecasts + aggregate agent activity in runs.council JSONB
-      → no-stake Standard / Loose and reviewer TRIM / VETO observations in shadow_evaluations
+      → no-stake Strict / Standard / Loose and reviewer TRIM / VETO observations in shadow_evaluations
   → API response → app-shell and focused UI components
 
 Daily Vercel Cron

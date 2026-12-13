@@ -411,7 +411,7 @@ export const shadowEvaluations = pgTable(
     matchup: text("matchup").notNull(),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     experiment: text("experiment").notNull(), // discipline | reviewer
-    variant: text("variant").notNull(), // standard | loose | trim | veto
+    variant: text("variant").notNull(), // strict | standard | loose | trim | veto
     agent: text("agent").notNull().default(""),
     candidateKey: text("candidate_key").notNull(),
     category: text("category").notNull(),

@@ -513,7 +513,7 @@ export async function runPipeline(
     }
 
     // ---------------- Prospective shadow evaluation (no stake / no Ledger effect) ----------------
-    // Compare Standard and Loose on the same pre-review slate and ledger snapshot.
+    // Compare Strict, Standard and Loose on the same pre-review slate and ledger snapshot.
     // Team candidates are discipline-invariant; MMA candidates are regenerated because
     // the combat model's floors / deviations are discipline-specific.
     const actuallyReleased = new Set(card.map(ledgerKey));
@@ -521,7 +521,7 @@ export async function runPipeline(
     const shadowCandidateRow = (
       c: Candidate,
       experiment: "discipline" | "reviewer",
-      variant: "standard" | "loose" | "trim" | "veto",
+      variant: "strict" | "standard" | "loose" | "trim" | "veto",
       agent = "",
       extra: { modelProbBefore?: number | null; modelProbAfter?: number | null; applied?: number } = {},
     ): NewShadowEvaluation => ({
@@ -552,7 +552,7 @@ export async function runPipeline(
       preReviewSelected: preReviewSelectedKeys.has(ledgerKey(c)) ? 1 : 0,
     });
 
-    for (const target of ["standard", "loose"] as const) {
+    for (const target of ["strict", "standard", "loose"] as const) {
       const combatCandidates = pre.filter((g) => g.combat).flatMap((g) =>
         evaluateBout(g, filter, nextId, target, knobs).cands,
       );
@@ -598,7 +598,7 @@ export async function runPipeline(
         await db.insert(shadowEvaluations).values(shadowRows).onConflictDoNothing();
         await trace(runId, {
           layer: "system", agent: "KERNEL",
-          message: `Shadow Lab captured ${shadowRows.filter((r) => r.experiment === "discipline").length} counterfactual Standard / Loose selections and ${shadowRows.filter((r) => r.experiment === "reviewer").length} reviewer trim / veto observations. No shadow row is an actual wager or affects the Ledger, P/L, ratings or playbooks.`,
+          message: `Shadow Lab captured ${shadowRows.filter((r) => r.experiment === "discipline").length} counterfactual Strict / Standard / Loose selections and ${shadowRows.filter((r) => r.experiment === "reviewer").length} reviewer trim / veto observations. No shadow row is an actual wager or affects the Ledger, P/L, ratings or playbooks.`,
           mood: "info",
         });
       } catch {

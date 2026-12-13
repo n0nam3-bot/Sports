@@ -158,9 +158,10 @@ function ShadowLab({ audit }: { audit: ShadowAuditSummary }) {
         </span>
       </div>
       <p className="text-[11px] leading-relaxed text-[#8fa3bd]">
-        Standard and Loose are replayed against the same pre-review slate and existing Ledger limits. Shadow rows never enter actual picks, stakes, P/L, agent ratings or playbook upgrades.
+        Strict, Standard and Loose are replayed against the same pre-review slate and existing Ledger limits. Shadow rows never enter actual picks, stakes, P/L, agent ratings or playbook upgrades.
       </p>
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-3 xl:grid-cols-3">
+        <ShadowDisciplineCard label="Strict" data={audit.strict} />
         <ShadowDisciplineCard label="Standard" data={audit.standard} />
         <ShadowDisciplineCard label="Loose" data={audit.loose} />
       </div>

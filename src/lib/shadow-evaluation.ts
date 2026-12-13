@@ -4,7 +4,7 @@
  * P/L, or automatic playbook decisions.
  */
 export type ShadowExperiment = "discipline" | "reviewer";
-export type ShadowVariant = "standard" | "loose" | "trim" | "veto";
+export type ShadowVariant = "strict" | "standard" | "loose" | "trim" | "veto";
 export type ShadowOutcome = "pending" | "win" | "loss" | "push" | "void";
 export type ShadowPriceSource = "book" | "model";
 
@@ -101,6 +101,7 @@ export interface ShadowReviewerSummary {
 
 export interface ShadowAuditSummary {
   generatedAt: string | null;
+  strict: ShadowBucketSummary;
   standard: ShadowBucketSummary;
   loose: ShadowBucketSummary;
   reviewers: ShadowReviewerSummary[];
@@ -225,10 +226,11 @@ export function aggregateShadowAudit(rows: ShadowAuditRecord[]): ShadowAuditSumm
   }, null);
   return {
     generatedAt: latest,
+    strict: summarizeDiscipline(disciplineRows.filter((r) => r.variant === "strict")),
     standard: summarizeDiscipline(disciplineRows.filter((r) => r.variant === "standard")),
     loose: summarizeDiscipline(disciplineRows.filter((r) => r.variant === "loose")),
     reviewers: summarizeReviewers(reviewerRows),
-    note: "Counterfactual only — no stake was placed. Book-priced rows alone contribute to yield; model-priced rows are excluded from return metrics. Repeated slate candidates are counted once using the newest run. Veto outcomes count only candidates selected before reviewer action.",
+    note: "Counterfactual only — no stake was placed. Strict, Standard and Loose use the same pre-review slate. Book-priced rows alone contribute to yield; model-priced rows are excluded from return metrics. Repeated slate candidates are counted once using the newest run. Veto outcomes count only candidates selected before reviewer action.",
   };
 }
 

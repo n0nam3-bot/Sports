@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRunsByDate, isLogRun, ledgerCount, predictionsForSection, runKind, splitRuns, toggleExpandedDate, type RunLike } from "../src/components/ledger";
+import { groupRunsByDate, isLogRun, ledgerCount, predictionsForSection, predictionProfitUnits, runKind, splitRuns, summarizeDailyLedger, toggleExpandedDate, type RunLike } from "../src/components/ledger";
 
 const fresh = { carried: false };
 const standing = { carried: true };
@@ -106,4 +106,39 @@ test("Prediction Ledger hides carried references while Log retains them", () => 
   assert.deepEqual(predictionsForSection(predictions, "ledger"), [predictions[0], predictions[2]]);
   assert.deepEqual(predictionsForSection(predictions, "log"), predictions);
   assert.deepEqual(predictions, original, "the display filter must not mutate original run records");
+});
+
+
+test("daily Ledger W-L and units combine fresh picks across runs without double-counting carried rows", () => {
+  const daily = summarizeDailyLedger([
+    { id: 1, dedupeKey: "game-a|ml", units: 1, odds: -110, outcome: "win" },
+    { id: 2, dedupeKey: "game-b|spread", units: 0.5, odds: 120, outcome: "loss" },
+    { id: 3, dedupeKey: "game-a|ml", units: 1, odds: -110, outcome: "win" }, // duplicate across runs
+    { id: 4, dedupeKey: "game-c|ml", units: 4, odds: -120, outcome: "loss", carried: true },
+    { id: 5, dedupeKey: "game-d|ml", units: 0, odds: -110, outcome: "win" }, // lean, no stake
+    { id: 6, dedupeKey: "game-e|ml", units: 1, odds: -105, outcome: "pending" },
+    { id: 7, dedupeKey: "game-f|total", units: 1, odds: -110, outcome: "push" },
+    { id: 8, dedupeKey: "game-g|ml", units: 1, odds: 115, outcome: "void" },
+  ]);
+
+  assert.deepEqual(
+    { picks: daily.picks, wins: daily.wins, losses: daily.losses, pushes: daily.pushes, voids: daily.voids, pending: daily.pending },
+    { picks: 5, wins: 1, losses: 1, pushes: 1, voids: 1, pending: 1 },
+  );
+  assert.ok(Math.abs(daily.unitPnl - (100 / 110 - 0.5)) < 1e-9);
+});
+
+test("daily Ledger unit P/L counts losses as negative units and American-odds wins correctly", () => {
+  assert.equal(predictionProfitUnits({ units: 1.25, odds: -125, outcome: "win" }), 1);
+  assert.ok(Math.abs(predictionProfitUnits({ units: 0.75, odds: 140, outcome: "win" }) - 1.05) < 1e-12);
+  assert.equal(predictionProfitUnits({ units: 1.5, odds: -110, outcome: "loss" }), -1.5);
+  assert.equal(predictionProfitUnits({ units: 1, odds: -110, outcome: "push" }), 0);
+});
+
+test("daily Ledger summary is empty when a date has only carried references or zero-unit leans", () => {
+  const daily = summarizeDailyLedger([
+    { id: 1, units: 1, odds: -110, outcome: "win", carried: true },
+    { id: 2, units: 0, odds: 100, outcome: "loss" },
+  ]);
+  assert.deepEqual(daily, { picks: 0, wins: 0, losses: 0, pushes: 0, voids: 0, pending: 0, unitPnl: 0 });
 });

@@ -26,16 +26,16 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Components
 
-- `src/components/agents-view.tsx` — Agent roster, playbook history, participation telemetry and aggregate Standard / Loose + reviewer Shadow Lab UI, shown separately from W–L pick credit.
+- `src/components/agents-view.tsx` — Agent roster, playbook history, participation telemetry and aggregate Strict / Standard / Loose + reviewer Shadow Lab UI, shown separately from W–L pick credit.
 - `src/components/app-shell.tsx` — Top-level state, tabs, launch / poll / grade flow and view coordination.
 - `src/components/bet-control.tsx` — Personal bet controls.
 - `src/components/forecast-panel.tsx` — `useForecastRows()` loader and compact saved forecast analysis rendered within the matching Tonight's Board card; not a standalone panel.
 - `src/components/keys-modal.tsx` — Visitor AI key / workspace modal.
 - `src/components/keys.ts` — Client key storage / request wrapper helpers.
 - `src/components/ledger-export.tsx` — Ledger text copy control and clipboard fallback.
-- `src/components/ledger.ts` — Pure Ledger / Log classification, counting, non-destructive slate-date grouping and the section-specific prediction visibility filter (`predictionsForSection`).
+- `src/components/ledger.ts` — Pure Ledger / Log classification, section-specific carried-reference visibility, non-destructive slate-date grouping, and unique daily W–L / suggested-unit P&L aggregation.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
-- `src/components/runs-view.tsx` — Prediction Ledger / Log view grouped by slate date; Ledger hides carried-reference rows and Log retains them as reference-only; original run records remain separate.
+- `src/components/runs-view.tsx` — Prediction Ledger / Log grouped by slate date; Ledger hides carried-reference rows and shows date-level W–L / units, while Log retains carried references; original run records remain separate.
 - `src/components/scoreboard-view.tsx` — Scoreboard with forecast calibration, compact per-sport forecast rows, separate settled moneyline BET W-L / calibration overlay, Brier / market comparison and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
@@ -50,7 +50,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 - `src/lib/agents.ts` — Database-backed reviewer playbook lifecycle, seeding, reset / restore, credit and automatic ladders.
 - `src/lib/agent-activity.ts` — Pure aggregation of privacy-safe per-run agent activity across the most recent run window.
-- `src/lib/shadow-evaluation.ts` — Pure aggregation of Standard / Loose selection counterfactuals and reviewer TRIM / VETO outcomes; excludes model-priced returns and de-duplicates repeated slate candidates.
+- `src/lib/shadow-evaluation.ts` — Pure aggregation of Strict / Standard / Loose selection counterfactuals and reviewer TRIM / VETO outcomes; excludes model-priced returns and de-duplicates repeated slate candidates.
 - `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
 - `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
 - `src/lib/combat.ts` — Shared fighter-strength helper.
@@ -84,7 +84,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 317 direct `test()` call expressions across 27 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 321 direct `test()` call expressions across 27 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
@@ -97,7 +97,7 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/pregame-odds.test.ts` — full-market snapshot selection, coverage preservation, and no live-price substitution.
 - `tests/pregame-snapshot.test.ts` — odds/combat field retention, partial-feed merge and legacy snapshot compatibility.
 - `tests/scoreboard-bets.test.ts` — positive-stake market filtering, Ledger deduplication, settled W-L and BET calibration.
-- `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), single-open date toggle, and Ledger-only hiding of carried references while Log retains them.
+- `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), single-open date toggle, Ledger-only hiding of carried references while Log retains them, and unique date-level W–L / unit-P&L summaries that exclude carried rows and leans.
 - `tests/schema-upgrade.test.ts` — verifies full pregame snapshot and shadow-evaluation table bootstrap, additive column upgrade, idempotent identity indexes and JSONB persistence.
 - `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only), initially-selected veto eligibility and compile-time Date-only Drizzle insert contract.
 - `tests/grading.test.ts`

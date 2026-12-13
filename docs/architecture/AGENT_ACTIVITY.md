@@ -47,6 +47,6 @@ The activity payload must not contain workspace / owner identifiers, game or mat
 
 ## Shadow Lab follow-through (v5.10.0)
 
-The Roster now includes aggregate Standard / Loose counterfactual selection results and reviewer TRIM / VETO outcome diagnostics. The table and metrics are documented in [`SHADOW_EVALUATION.md`](SHADOW_EVALUATION.md). Reviewer activity still does not equal skill: veto outcomes count only for applied vetoes against candidates selected before review; TRIM Brier includes only confirmed applied non-zero trims and is isolated one-review probability math, not causal card attribution.
+The Roster now includes aggregate Strict / Standard / Loose counterfactual selection results and reviewer TRIM / VETO outcome diagnostics. The table and metrics are documented in [`SHADOW_EVALUATION.md`](SHADOW_EVALUATION.md). Reviewer activity still does not equal skill: veto outcomes count only for applied vetoes against candidates selected before review; TRIM Brier includes only confirmed applied non-zero trims and is isolated one-review probability math, not causal card attribution.
 
 The first production release starts collecting observations prospectively, so the initial view will be sparse. Model-priced rows are excluded from return metrics; no actual wager, Ledger P/L, agent rating or playbook state is affected. The system does not automatically tune thresholds or prompts from shadow metrics. Activity telemetry and shadow results must be interpreted separately and against sample size / verified prices.

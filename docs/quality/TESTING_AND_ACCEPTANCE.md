@@ -143,12 +143,12 @@ Before shipping an update-pipeline change:
 ## v5.10.0 Prospective Strategy Shadow Lab
 
 - Verify `shadow_evaluations` is created on an existing database and `pre_review_selected` is added idempotently. The PGlite schema-upgrade test exercises insert / read / duplicate protection; it requires project dependencies.
-- Verify Standard and Loose counterfactual cards replay the same pre-review team candidates, regenerate discipline-specific MMA candidates, and reuse the same run's health, knobs, market filter and ledger limits. Shadow candidates must never be sent through `finishRun()`.
+- Verify Strict, Standard and Loose counterfactual cards replay the same pre-review team candidates, regenerate discipline-specific MMA candidates, and reuse the same run's health, knobs, market filter and ledger limits. Shadow candidates must never be sent through `finishRun()`.
 - Verify reviewer trims / vetoes are captured only from validated review output, with no raw reason / prompt text. Veto outcomes count only applied vetoes against initially selected candidates.
 - Verify shadow grading reuses the existing team / MMA settlement functions but updates only `shadow_evaluations`. It must not affect actual predictions, personal bets, P/L, agent ratings, playbook records or auto-upgrades.
 - Verify the public Roster response contains only aggregate-required columns / metrics. Confirm no matchup, pick, line, grade payload, run id, owner id, reviewer text or credentials are serialized.
 - Confirm model-priced observations are excluded from hypothetical yield; pending, pushes and voids are excluded from decisive hit rate / return; repeated slate candidates are counted once.
-- Use prospective, settled book-priced samples to compare Standard and Loose. Treat under-20 book-priced decisions as provisional. No shadow statistic automatically changes live release rules.
+- Use prospective, settled book-priced samples to compare Strict, Standard and Loose. Treat under-20 book-priced decisions as provisional. No shadow statistic automatically changes live release rules.
 
 
 ## v5.10.1 Shadow Lab timestamp insert contract
@@ -156,3 +156,11 @@ Before shipping an update-pipeline change:
 - `NewShadowEvaluation.startTime` must be a JavaScript `Date` because Drizzle's `timestamp(..., { withTimezone: true })` insert value type accepts `Date`, not `Date | string`. Keep the broader `ShadowEvaluationRecord.startTime` type for rows that may be serialized / deserialized; do not reuse it as an insert type.
 - `tests/shadow-evaluation.test.ts` includes a TypeScript `@ts-expect-error` assertion proving that a string cannot be assigned to `NewShadowEvaluation["startTime"]`. The actual row factory in `src/lib/engine.ts` already creates `new Date(c.game.startTime)`; the defect was the wider annotation, not a runtime timestamp conversion.
 - Acceptance: strict application typecheck and `next build` must pass on Vercel. Focused shadow aggregation tests and changed-file syntax checks are supplemental and do not replace the full typecheck.
+
+## v5.10.3 — Daily Ledger performance and three-discipline Shadow Lab
+
+- In Prediction Ledger, each slate-date header displays combined W–L and explicitly labelled NET suggested-stake unit P&L across that date's separate runs. Duplicate `dedupeKey` rows count once; `carried` references, zero-unit leans and non-staked rows do not count. Pending, push and void counts appear separately; W–L includes only decisive wins/losses.
+- Losses subtract the full suggested stake from unit P&L. Wins use the stored American price. The daily summary follows the active All / Official / Community, sport and engine filters. Actual placed stakes/prices remain in My Bets.
+- Strategy Shadow Lab shows Strict, Standard and Loose as no-stake alternatives from the same pre-review slate. Each has separate sample / W–L / book-priced yield / Brier stats. The production-selected discipline is not changed by these shadow results.
+- Focused acceptance: `tests/ledger.test.ts` daily summary, duplicate suppression, carried / lean exclusion, pending / push / void handling and positive / negative NET P&L; `tests/shadow-evaluation.test.ts` separate Strict / Standard / Loose aggregation; full Next TypeScript / production build and phone acceptance after Actions extraction.
+

@@ -155,3 +155,24 @@ test("invalid probability rows remain in graded W-L but are excluded from Brier 
   assert.equal(result.standard.brierN, 1);
   assert.ok(Math.abs(result.standard.modelBrier! - 0.16) < 1e-12);
 });
+
+
+test("Strict, Standard and Loose are aggregated as separate counterfactual variants", () => {
+  const result = aggregateShadowAudit([
+    base({ variant: "strict", outcome: "win", candidateKey: "strict-pick" }),
+    base({ variant: "standard", outcome: "loss", candidateKey: "standard-pick" }),
+    base({ variant: "loose", outcome: "win", candidateKey: "loose-pick" }),
+  ]);
+  assert.deepEqual(
+    [result.strict.candidates, result.strict.wins, result.strict.losses],
+    [1, 1, 0],
+  );
+  assert.deepEqual(
+    [result.standard.candidates, result.standard.wins, result.standard.losses],
+    [1, 0, 1],
+  );
+  assert.deepEqual(
+    [result.loose.candidates, result.loose.wins, result.loose.losses],
+    [1, 1, 0],
+  );
+});

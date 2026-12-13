@@ -1,6 +1,6 @@
 # Decision 007 — Prospective strategy shadow evaluation
 
-**Date:** 2026-12-09  
+**Date:** 2026-12-09
 **Status:** Implemented in application release v5.10.0 candidate; production validation pending.
 
 ## Context
@@ -11,7 +11,7 @@ The War Room and agent roster showed participation and released-pick records but
 
 Capture no-stake prospective counterfactuals in a separate `shadow_evaluations` table:
 
-1. Replay Standard and Loose selection on the same pre-review slate and Ledger snapshot for each run.
+1. Replay Strict, Standard and Loose selection on the same pre-review slate and Ledger snapshot for each run.
 2. Capture validated reviewer TRIM / VETO decisions, including whether a veto was applied and whether its candidate was on the initial pre-review card.
 3. Grade outcomes with the existing team / MMA settlement functions.
 4. Expose aggregate results only in the Roster. Keep candidate-level data server-side.
