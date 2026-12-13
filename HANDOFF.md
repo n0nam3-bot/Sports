@@ -7,28 +7,30 @@
 | Item | State recorded 2026-12-12 |
 |---|---|
 | Repository | [n0nam3-bot/Sports](https://github.com/n0nam3-bot/Sports), public, branch `main`. |
-| Source base used for this package | `3a5322a` — only the 7-character prefix from the owner-provided v5.10.0 Vercel log is available. `git ls-remote` / clone cannot resolve GitHub in this sandbox, and public raw `main` handoff data was stale at v5.9.1. The source tree was reconstructed from the saved base archive and ordered v5.10.0–v5.10.3 delta packages. Do not represent this prefix as a full SHA or claim the latest remote `main` was independently resolved. |
-| Last owner-confirmed Vercel deployment | v5.9.1 passed. No v5.10.0–v5.10.3 extraction / deployment result was supplied in this turn; the v5.10.0 build failure and v5.10.1 repair remain recorded in the history. This v5.10.4 package carries the complete v5.10.3 changed-file set forward plus the new War Room UI change so the sequence is self-contained against the recorded source base. |
-| Application package | v5.10.4 **Collapsible War Room Commissioner Summary** candidate. The panel above released picks is collapsed by default; compact label shows fresh plays and newly risked units. Existing memo, exposure / probability details, repeats, funnel and risk notes appear when expanded. |
+| Source base used for this package | `3a5322a` — only the 7-character prefix from the owner-provided v5.10.0 Vercel log is available. `git ls-remote` / clone cannot resolve GitHub in this sandbox, and public raw `main` handoff data was stale at v5.9.1. The source tree was reconstructed from the saved base archive and ordered v5.10.0–v5.10.4 delta packages. Do not represent this prefix as a full SHA or claim the latest remote `main` was independently resolved. |
+| Last owner-confirmed Vercel deployment | v5.9.1 passed. No v5.10.0–v5.10.4 extraction / deployment result has been independently confirmed in this context; the v5.10.0 build failure and v5.10.1 repair remain recorded in the history. The v5.10.5 package carries forward the v5.10.4 27-file package and adds the Prediction Ledger disclosure so all prior unconfirmed release changes remain self-contained against the recorded source base. |
+| Application package | v5.10.5 **Prediction Ledger Commissioner Summary Disclosure** candidate, carrying forward the complete v5.10.4 package. Each run within a date group now has its own collapsed-by-default commissioner disclosure directly above its pick table; compact label shows fresh plays and newly risked units, while the memo, repeats, funnel and risk notes are available on demand. |
 | Engine / prompt / playbook | Engine v6, prompt v6 and playbook v6 unchanged. No database schema or API change. |
 | War Room / Shadow Lab | Injury / quote / market-confirmation safeguards remain in place. Shadow Lab compares Strict, Standard and Loose without stakes; Standard remains the recommended live baseline until settled book-priced evidence supports another choice. |
 | Ledger | Daily W–L / NET suggested-stake units remain date-grouped; carried rows are hidden in Prediction Ledger and retained as reference-only rows in Log. |
 | Upload workflow | `uploads/` extraction workflow remains protected and is not included in ordinary packages. Upload this ZIP itself into `uploads/`; do not unzip it. |
 
-## v5.10.4 behaviour
+## v5.10.5 behaviour
 
 - The War Room commissioner panel immediately above the pick cards is a native HTML `<details>` disclosure, closed by default and keyboard accessible.
 - Its always-visible summary reads the number of newly released positive-unit plays and the units newly risked, for example `4 PLAYS · 2.5u RISKED`. Carried picks are not counted as new plays or new risk. A repeat-only slip reads `NO NEW PLAYS · 0u RISKED`.
 - Expanding restores the complete existing commissioner headline / memo, total exposure and average probability, carried-pick references, funnel diagnostics and near-miss / data-gap notes. Pick cards and bet controls stay outside the disclosure and visible.
-- The helper does not mutate prediction data. This is presentation-only: no selection, probability, pricing, discipline, staking, grading, transcript, Ledger or database behavior changes.
-- v5.10.4 carries forward the complete v5.10.3 delivery files, including the v5.10.1 Shadow Lab type repair and v5.10.2 carried-reference visibility, because those application packages have no subsequent owner-reported extraction / Vercel confirmation in the current context.
+- Prediction Ledger: each independent run inside the date-group accordion now has a native `<details>` disclosure immediately before that run’s pick table. The compact label is `N PLAYS · Nu RISKED`; its count and units come only from fresh, positive-unit predictions. The expanded panel shows the persisted commissioner headline / memo, risk and probability metrics, earlier-standing picks, candidate funnel, data gaps and near-miss / risk notes. The disclosure starts closed and does not hide or move the pick table or Agent Transcript.
+- The Ledger disclosure is per run, not a merge of all runs for a date. Dates with multiple independent runs retain separate summaries that stay attached to their own picks. The Log keeps its existing full commissioner context and carried-reference explanations.
+- The shared label formatter is also covered by tests; it excludes carried picks, leans and invalid stakes. No run records or council data are mutated.
+- v5.10.5 carries forward all 27 files from the v5.10.4 package (which itself includes the v5.10.3 changes and v5.10.1 / v5.10.2 repairs) because no extraction / Vercel confirmation for v5.10.4 has been supplied in this context.
 
 ## Verification in this package
 
-- Focused new-play summary tests: see `tests/war-room-summary.test.ts` (exact runner output in `LAST_DELIVERY.json`).
-- TSX syntax transpilation and package / manifest / payload hashes are recorded in `LAST_DELIVERY.json`.
-- Full application typecheck, full test suite, PGlite / Drizzle integration, Next production build and ESLint were not run because the reconstructed source has no project `node_modules`; Vercel remains the full-build acceptance gate.
-- GitHub Actions extraction, `/api/version`, Vercel, live UI and phone acceptance remain pending. Do not claim v5.10.4 deployed until observed.
+- Focused shared-summary tests: 6/6 passed using Node 22.16 native type stripping with a temporary test copy that adds the explicit `.ts` helper import; the committed test file is unchanged.
+- TypeScript `transpileModule` syntax validation: `runs-view.tsx`, `war-room-summary.ts`, `release.ts` and `war-room-summary.test.ts` produced zero diagnostics. A static UI contract check confirms the Ledger disclosure is rendered before its pick table, has no `open` attribute, and is only added in the Ledger section.
+- Attempted `npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund`; it timed out, leaving no `node_modules`. Full application typecheck, full test suite, PGlite / Drizzle integration, Next production build and ESLint were therefore NOT RUN. Vercel remains the full-build acceptance gate.
+- GitHub Actions extraction, `/api/version`, Vercel, live UI and phone acceptance remain pending. Do not claim v5.10.5 deployed until observed.
 
 ## Read these project records
 

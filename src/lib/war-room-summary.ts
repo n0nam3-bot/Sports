@@ -23,3 +23,12 @@ export function summarizeNewWarRoomPlays(
     units: Math.round((units + Number.EPSILON) * 100) / 100,
   };
 }
+/** Shared compact label for the run-level commissioner disclosure in War Room and Ledger. */
+export function formatNewWarRoomPlaySummary(summary: WarRoomNewPlaySummary): string {
+  const units = summary.units.toFixed(2).replace(/\.?0+$/, "");
+  const plays = summary.count > 0
+    ? `${summary.count} PLAY${summary.count === 1 ? "" : "S"}`
+    : "NO NEW PLAYS";
+  return `${plays} · ${units}u RISKED`;
+}
+

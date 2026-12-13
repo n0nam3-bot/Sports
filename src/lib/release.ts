@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.10.4",
-  name: "Collapsible War Room Commissioner Summary",
+  version: "5.10.5",
+  name: "Prediction Ledger Commissioner Summary Disclosure",
   built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -90,6 +90,7 @@ export const RELEASE = {
     shadowInsertTimestampDateContract: true,
     dailyLedgerWinLossAndUnits: true,
     warRoomCommissionerSummaryDisclosure: true,
+    ledgerCommissionerSummaryDisclosure: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

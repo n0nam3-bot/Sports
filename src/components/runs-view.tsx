@@ -5,12 +5,13 @@ import {
   ChevronDown, CircleCheck, Filter, Globe, Lock, RefreshCw, ScrollText,
   Star, Target, TrendingUp, Vault,
 } from "lucide-react";
-import type { BetC, PredC, RunC } from "./types";
+import type { BetC, CouncilC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
 import { groupRunsByDate, predictionProfitUnits, predictionsForSection, runKind, splitRuns, summarizeDailyLedger, toggleExpandedDate } from "./ledger";
 import { LedgerExport } from "./ledger-export";
+import { formatNewWarRoomPlaySummary, summarizeNewWarRoomPlays } from "@/lib/war-room-summary";
 
 const profit = predictionProfitUnits;
 
@@ -31,6 +32,144 @@ const isV5 = (p: PredC): boolean => (p.engineVersion ?? 4) >= 5;
 const isModelPriced = (p: PredC): boolean => p.priceSource === "model";
 
 const ALL_SPORT_FILTERS = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab", "ufc", "dwcs", "pfl"] as const;
+
+function LedgerCommissionerDisclosure({
+  council,
+  predictions,
+  isAdmin,
+}: {
+  council: CouncilC;
+  predictions: PredC[];
+  isAdmin: boolean;
+}) {
+  const summary = summarizeNewWarRoomPlays(predictions);
+  const pricedProbabilities = predictions.filter(
+    (pick) => pick.carried !== true && pick.units > 0 && pick.modelProb != null && Number.isFinite(pick.modelProb),
+  );
+  const averageProbability = pricedProbabilities.length
+    ? pricedProbabilities.reduce((sum, pick) => sum + (pick.modelProb ?? 0), 0) / pricedProbabilities.length
+    : null;
+  const funnel = council.funnel;
+  const repeats = council.repeats ?? [];
+  const avoided = council.avoided ?? [];
+
+  return (
+    <details className="group mb-4 overflow-hidden rounded-md border border-[#ff3d81]/20 bg-[#ff3d81]/[0.025]">
+      <summary
+        aria-label={`Show or hide commissioner analysis: ${formatNewWarRoomPlaySummary(summary)}`}
+        className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-3 py-3 outline-none transition hover:bg-white/[0.025] focus-visible:ring-2 focus-visible:ring-[#39d5ff]/60 sm:px-4 [&::-webkit-details-marker]:hidden"
+      >
+        <span className="min-w-0">
+          <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#e8f1fb] sm:text-[11px]">
+            {formatNewWarRoomPlaySummary(summary)}
+          </span>
+          <span className="mt-1 block font-mono text-[8px] uppercase tracking-[0.14em] text-[#5f7089] sm:text-[9px]">
+            commissioner analysis · slate funnel · risk notes
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#8fa3bd] group-open:hidden sm:text-[9px]">show details</span>
+          <span className="hidden font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#8fa3bd] group-open:inline sm:text-[9px]">hide details</span>
+          <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#ff3d81] transition-transform duration-200 group-open:rotate-180" />
+        </span>
+      </summary>
+
+      <div className="space-y-3 border-t border-white/6 px-3 py-3 sm:px-4 sm:py-4">
+        {(council.headline || council.memo) && (
+          <div className="flex items-start gap-3 border-l-2 border-[#ff3d81]/50 pl-3">
+            <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#ff3d81]" />
+            <div className="min-w-0">
+              {council.headline && (
+                <div className={cx("font-display text-[14px] font-bold", isAdmin ? "text-[#e8f1fb]" : "text-[#8fa3bd]")}>{council.headline}</div>
+              )}
+              {council.memo && <p className="mt-1 text-[12px] leading-relaxed text-[#8fa3bd]">{council.memo}</p>}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded border border-white/7 bg-white/[0.02] px-3 py-2">
+            <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-[#5f7089]">new risk</div>
+            <div className="mt-0.5 font-mono text-[15px] font-bold text-[#37ff8b]">{summary.units.toFixed(2).replace(/\.?0+$/, "")}u</div>
+          </div>
+          {council.exposure != null && (
+            <div className="rounded border border-white/7 bg-white/[0.02] px-3 py-2">
+              <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-[#5f7089]">council exposure</div>
+              <div className="mt-0.5 font-mono text-[15px] font-bold text-[#37ff8b]">{council.exposure.toFixed(2).replace(/\.?0+$/, "")}u</div>
+            </div>
+          )}
+          {averageProbability != null && (
+            <div className="rounded border border-white/7 bg-white/[0.02] px-3 py-2">
+              <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-[#5f7089]">avg win probability</div>
+              <div className="mt-0.5 font-mono text-[15px] font-bold text-[#39d5ff]">{(averageProbability * 100).toFixed(0)}%</div>
+            </div>
+          )}
+          {council.discipline && (
+            <div className="rounded border border-white/7 bg-white/[0.02] px-3 py-2">
+              <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-[#5f7089]">discipline</div>
+              <div className="mt-0.5 font-mono text-[15px] font-bold uppercase text-[#d7e3f0]">{council.discipline}</div>
+            </div>
+          )}
+        </div>
+
+        {repeats.length > 0 && (
+          <div className="border-t border-white/6 pt-3">
+            <div className="mb-2 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#39d5ff]">earlier picks still stand · not re-staked</div>
+            <div className="flex flex-wrap gap-1.5">
+              {repeats.slice(0, 8).map((repeat, index) => (
+                <span key={`${repeat.firstRunId}-${index}`} className="rounded border border-[#39d5ff]/20 bg-[#39d5ff]/[0.05] px-2 py-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[#7fd4f5]" title={`first released on run #${repeat.firstRunId} — counts once`}>
+                  {repeat.pick} · run #{repeat.firstRunId} · {repeat.outcome}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {funnel && (
+          <div className="border-t border-white/6 pt-3">
+            <div className="mb-2 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#8fa3bd]">slate funnel</div>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {[
+                ["games", funnel.games], ["analyzed", funnel.analyzed], ["priced", funnel.priced],
+                ["candidates", funnel.candidates], ["plays", funnel.plays], ["leans", funnel.leans],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded border border-white/7 bg-white/[0.02] px-2 py-1.5">
+                  <div className="font-mono text-[7px] uppercase tracking-[0.12em] text-[#5f7089]">{label}</div>
+                  <div className="font-mono text-[13px] font-bold text-[#d7e3f0]">{value}</div>
+                </div>
+              ))}
+            </div>
+            {(funnel.bestEv != null || Number.isFinite(funnel.bar)) && (
+              <div className="mt-2 font-mono text-[9px] text-[#5f7089]">
+                {funnel.bestEv != null && <>best posted-price EV {(funnel.bestEv * 100).toFixed(1)}%</>}
+                {funnel.bestEv != null && Number.isFinite(funnel.bar) && " · "}
+                {Number.isFinite(funnel.bar) && <>release bar {(funnel.bar * 100).toFixed(1)}%</>}
+              </div>
+            )}
+            {!!funnel.gaps?.length && (
+              <div className="mt-2 space-y-0.5">
+                {funnel.gaps.slice(0, 4).map((gap) => (
+                  <div key={gap.reason} className="font-mono text-[8px] leading-relaxed text-[#5f7089]">{gap.reason}: {gap.n}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!!avoided.length && (
+          <div className="border-t border-white/6 pt-3">
+            <div className="mb-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">looked at · not released / risk notes</div>
+            <ul className="space-y-1">
+              {avoided.slice(0, 6).map((item) => (
+                <li key={item} className="font-mono text-[9px] leading-relaxed text-[#5f7089]">· {item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export default function RunsView({
   runs,
@@ -483,7 +622,10 @@ export default function RunsView({
                               </p>
                             </div>
                           )}
-                          {r.council?.headline && (
+                          {section === "ledger" && r.council && (
+                            <LedgerCommissionerDisclosure council={r.council} predictions={visibleRp} isAdmin={isAdmin} />
+                          )}
+                          {section === "log" && r.council?.headline && (
                             <div className="mb-4 flex items-start gap-3 border-l-2 border-[#ff3d81]/50 pl-3">
                               <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#ff3d81]" />
                               <div>

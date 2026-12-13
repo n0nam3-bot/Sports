@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- A TypeScript AST inventory currently counts 326 direct `test()` call expressions across 28 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
+- A TypeScript AST inventory currently counts 327 direct `test()` call expressions across 28 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -173,3 +173,11 @@ Before shipping an update-pipeline change:
 - No API, database, selection, discipline, staking, transcript, grading or Ledger behavior changes.
 - Focused checks in this package: `tests/war-room-summary.test.ts` (5 tests) and TSX syntax transpilation. Full application typecheck, full suite, Next production build and ESLint remain separate acceptance gates.
 
+## v5.10.5 Prediction Ledger commissioner disclosure acceptance
+
+- Expand a date in Prediction Ledger. Each child run has its own collapsed commissioner disclosure immediately above its own pick table; a date with multiple sport runs shows separate summaries for each run.
+- The compact summary displays `N PLAYS · Nu RISKED`, counting only new positive-unit rows for that run. Carried references, zero-unit leans, invalid values and picks belonging to another run do not increase its count or risk. A run with no fresh wager reads `NO NEW PLAYS · 0u RISKED`.
+- The disclosure starts collapsed. Expanding it shows the matching run’s commissioner headline / memo, exposure and average probability when present, repeated standing picks, candidate funnel, data-gap counts and near-miss / risk notes. The run’s pick table, bet controls and Agent Transcript remain visible outside it.
+- Ledger summaries are per run, not merged at the date level. Changing the Ledger section, sport / engine / ownership filters, or date accordion must not mutate the source runs or change W-L / unit P&L.
+- Log behaviour remains unchanged, including expanded council context, carried-row labels and the earlier-Ledger-reference explanation. War Room disclosure remains unchanged.
+- Focused formatting tests: `tests/war-room-summary.test.ts`; syntax / static disclosure contract and ZIP checks are recorded in `docs/operations/LAST_DELIVERY.json`. Full Next.js typecheck/build, full suite and phone acceptance must be checked separately.

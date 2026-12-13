@@ -27,6 +27,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/006-strategy-pipeline-integrity-and-agent-activity.md`](decisions/006-strategy-pipeline-integrity-and-agent-activity.md) — v5.9.0 safeguards for injury coverage, posted prices, independent confirmation, reviewer attribution and activity telemetry.
 - [`decisions/007-prospective-shadow-evaluation.md`](decisions/007-prospective-shadow-evaluation.md) — v5.10.0 no-stake Strict / Standard / Loose and reviewer counterfactual evaluation boundaries (Strict added in v5.10.3).
 - [`decisions/008-collapsible-war-room-commissioner-summary.md`](decisions/008-collapsible-war-room-commissioner-summary.md) — keep the new-play / newly-risked summary visible while placing commissioner memo, funnel and risk notes behind an accessible disclosure.
+- [`decisions/009-prediction-ledger-commissioner-disclosure.md`](decisions/009-prediction-ledger-commissioner-disclosure.md) — mirror the compact commissioner disclosure inside every run card in each date-grouped Prediction Ledger panel, directly above that run’s picks.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

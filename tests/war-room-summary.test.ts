@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeNewWarRoomPlays } from "../src/lib/war-room-summary";
+import { formatNewWarRoomPlaySummary, summarizeNewWarRoomPlays } from "../src/lib/war-room-summary";
 
 test("summary counts and risks only newly released positive-unit plays", () => {
   assert.deepEqual(
@@ -42,4 +42,10 @@ test("invalid, zero and negative stakes do not become plays", () => {
 
 test("an empty summary remains a valid collapsed state", () => {
   assert.deepEqual(summarizeNewWarRoomPlays([]), { count: 0, units: 0 });
+});
+
+test("compact commissioner label formats fresh plays and newly risked units", () => {
+  assert.equal(formatNewWarRoomPlaySummary({ count: 4, units: 2.5 }), "4 PLAYS · 2.5u RISKED");
+  assert.equal(formatNewWarRoomPlaySummary({ count: 1, units: 1 }), "1 PLAY · 1u RISKED");
+  assert.equal(formatNewWarRoomPlaySummary({ count: 0, units: 0 }), "NO NEW PLAYS · 0u RISKED");
 });
