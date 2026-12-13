@@ -54,7 +54,7 @@ function LedgerCommissionerDisclosure({
   const avoided = council.avoided ?? [];
 
   return (
-    <details className="group mb-4 overflow-hidden rounded-md border border-[#ff3d81]/20 bg-[#ff3d81]/[0.025]">
+    <details className="group mb-4 overflow-hidden rounded-md border border-white/8 bg-[#05080f]">
       <summary
         aria-label={`Show or hide commissioner analysis: ${formatNewWarRoomPlaySummary(summary)}`}
         className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-3 py-3 outline-none transition hover:bg-white/[0.025] focus-visible:ring-2 focus-visible:ring-[#39d5ff]/60 sm:px-4 [&::-webkit-details-marker]:hidden"
@@ -70,14 +70,14 @@ function LedgerCommissionerDisclosure({
         <span className="flex shrink-0 items-center gap-2">
           <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#8fa3bd] group-open:hidden sm:text-[9px]">show details</span>
           <span className="hidden font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#8fa3bd] group-open:inline sm:text-[9px]">hide details</span>
-          <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#ff3d81] transition-transform duration-200 group-open:rotate-180" />
+          <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#5f7089] transition-transform duration-200 group-open:rotate-180 group-open:text-[#d7e3f0]" />
         </span>
       </summary>
 
       <div className="space-y-3 border-t border-white/6 px-3 py-3 sm:px-4 sm:py-4">
         {(council.headline || council.memo) && (
-          <div className="flex items-start gap-3 border-l-2 border-[#ff3d81]/50 pl-3">
-            <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#ff3d81]" />
+          <div className="flex items-start gap-3 border-l-2 border-white/10 pl-3">
+            <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#8fa3bd]" />
             <div className="min-w-0">
               {council.headline && (
                 <div className={cx("font-display text-[14px] font-bold", isAdmin ? "text-[#e8f1fb]" : "text-[#8fa3bd]")}>{council.headline}</div>

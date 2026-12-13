@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.10.5",
-  name: "Prediction Ledger Commissioner Summary Disclosure",
+  version: "5.10.6",
+  name: "Neutral Gray Prediction Ledger Disclosure",
   built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -91,6 +91,7 @@ export const RELEASE = {
     dailyLedgerWinLossAndUnits: true,
     warRoomCommissionerSummaryDisclosure: true,
     ledgerCommissionerSummaryDisclosure: true,
+    neutralLedgerCommissionerDisclosure: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

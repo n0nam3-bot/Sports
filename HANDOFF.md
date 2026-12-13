@@ -9,7 +9,7 @@
 | Repository | [n0nam3-bot/Sports](https://github.com/n0nam3-bot/Sports), public, branch `main`. |
 | Source base used for this package | `3a5322a` — only the 7-character prefix from the owner-provided v5.10.0 Vercel log is available. `git ls-remote` / clone cannot resolve GitHub in this sandbox, and public raw `main` handoff data was stale at v5.9.1. The source tree was reconstructed from the saved base archive and ordered v5.10.0–v5.10.4 delta packages. Do not represent this prefix as a full SHA or claim the latest remote `main` was independently resolved. |
 | Last owner-confirmed Vercel deployment | v5.9.1 passed. No v5.10.0–v5.10.4 extraction / deployment result has been independently confirmed in this context; the v5.10.0 build failure and v5.10.1 repair remain recorded in the history. The v5.10.5 package carries forward the v5.10.4 27-file package and adds the Prediction Ledger disclosure so all prior unconfirmed release changes remain self-contained against the recorded source base. |
-| Application package | v5.10.5 **Prediction Ledger Commissioner Summary Disclosure** candidate, carrying forward the complete v5.10.4 package. Each run within a date group now has its own collapsed-by-default commissioner disclosure directly above its pick table; compact label shows fresh plays and newly risked units, while the memo, repeats, funnel and risk notes are available on demand. |
+| Application package | v5.10.6 **Neutral Gray Prediction Ledger Disclosure** candidate, carrying forward all 28 files from the v5.10.5 package. The per-run commissioner disclosure uses the same neutral dark / gray styling as the Agent Transcript instead of the magenta alert accent. |
 | Engine / prompt / playbook | Engine v6, prompt v6 and playbook v6 unchanged. No database schema or API change. |
 | War Room / Shadow Lab | Injury / quote / market-confirmation safeguards remain in place. Shadow Lab compares Strict, Standard and Loose without stakes; Standard remains the recommended live baseline until settled book-priced evidence supports another choice. |
 | Ledger | Daily W–L / NET suggested-stake units remain date-grouped; carried rows are hidden in Prediction Ledger and retained as reference-only rows in Log. |
@@ -31,6 +31,20 @@
 - TypeScript `transpileModule` syntax validation: `runs-view.tsx`, `war-room-summary.ts`, `release.ts` and `war-room-summary.test.ts` produced zero diagnostics. A static UI contract check confirms the Ledger disclosure is rendered before its pick table, has no `open` attribute, and is only added in the Ledger section.
 - Attempted `npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund`; it timed out, leaving no `node_modules`. Full application typecheck, full test suite, PGlite / Drizzle integration, Next production build and ESLint were therefore NOT RUN. Vercel remains the full-build acceptance gate.
 - GitHub Actions extraction, `/api/version`, Vercel, live UI and phone acceptance remain pending. Do not claim v5.10.5 deployed until observed.
+
+## v5.10.6 behavior
+
+- The Prediction Ledger per-run commissioner disclosure now uses a neutral dark surface, subtle gray border, muted gray chevron and gray memo marker to match the Agent Transcript. The magenta / pink alert styling is removed from the disclosure chrome so the control does not imply an error or negative status.
+- The fresh-play count, newly risked units, memo, metrics, repeats, funnel, data gaps and risk notes are unchanged. The disclosure remains collapsed by default; the prediction table, bet controls and transcript remain visible.
+- Semantic colors inside the analysis remain where they communicate meaning (for example, cyan standing-pick references and amber risk notes). The separate War Room disclosure is unchanged.
+- No database, API, selection, pricing, staking, grading, Shadow Lab or playbook behavior changes. Application marker advances to v5.10.6; engine v6, prompt v6 and playbook v6 remain unchanged.
+
+## Verification in this package
+
+- Prior v5.10.5 ZIP: 28 member paths and ZIP CRC verified; all 27 non-self-referential hashes in its manifest matched.
+- Focused commissioner summary helper tests: 6/6 passed. TypeScript TSX syntax transpilation and static disclosure-style assertions passed; the Ledger disclosure contains no magenta alert accent and matches the neutral Agent Transcript palette.
+- Full application typecheck, full test suite, Next production build and ESLint were not run because project dependencies are not installed in the reconstructed source tree. Vercel remains the full-build acceptance gate.
+- GitHub Actions extraction, `/api/version`, Vercel and live phone acceptance remain pending for this candidate.
 
 ## Read these project records
 

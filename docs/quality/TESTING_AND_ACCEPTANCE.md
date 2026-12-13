@@ -181,3 +181,11 @@ Before shipping an update-pipeline change:
 - Ledger summaries are per run, not merged at the date level. Changing the Ledger section, sport / engine / ownership filters, or date accordion must not mutate the source runs or change W-L / unit P&L.
 - Log behaviour remains unchanged, including expanded council context, carried-row labels and the earlier-Ledger-reference explanation. War Room disclosure remains unchanged.
 - Focused formatting tests: `tests/war-room-summary.test.ts`; syntax / static disclosure contract and ZIP checks are recorded in `docs/operations/LAST_DELIVERY.json`. Full Next.js typecheck/build, full suite and phone acceptance must be checked separately.
+
+## v5.10.6 Neutral Gray Prediction Ledger disclosure acceptance
+
+- In Prediction Ledger, each run's commissioner disclosure keeps the same compact label and collapsed-by-default native `<details>` behavior introduced in v5.10.5.
+- The disclosure frame uses a dark neutral surface and subtle gray border; the chevron and commissioner memo marker use muted gray tones matching the Agent Transcript. No magenta / pink warning accent is used for this neutral control.
+- The visible play count, expanded memo / metrics / repeats / funnel / risk notes, pick table, bet controls and Agent Transcript remain unchanged. Cyan standing-pick references and amber risk notes retain their semantic meanings.
+- The War Room disclosure and Log behavior are unchanged. No API, database, selection, price, stake, grading or playbook behavior changes.
+- Static UI contract: assert the Ledger disclosure class contains the neutral surface / border tokens, the chevron uses gray tokens, and no `#ff3d81` remains within `LedgerCommissionerDisclosure`. Full Vercel typecheck / Next build and phone visual acceptance remain separate checks.

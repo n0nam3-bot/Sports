@@ -23,3 +23,7 @@ The Log is unchanged: it continues to show carried-reference explanations and it
 - The disclosure has no `open` attribute and uses native keyboard-accessible details / summary semantics.
 - Do not mutate API records, hide picks, or change Ledger/Log classification, grading, dedupe, export, My Bets, discipline, selection, pricing or staking.
 - No database / API schema change is required; the run route already returns the persisted `council` object.
+
+## Presentation refinement — neutral gray treatment (v5.10.6)
+
+The collapsed Ledger disclosure must use the same neutral visual language as the Agent Transcript, not the magenta / pink alert accent. Use a dark `#05080f` surface with a subtle `border-white/8` outline, muted gray chevron (`#5f7089`) that brightens to `#d7e3f0` when expanded, and a neutral gray memo marker (`#8fa3bd`) with a subtle white divider. The visible play count remains neutral white. Keep semantic accents inside the expanded analysis where they carry meaning (for example, cyan standing-pick references and amber risk notes). The War Room disclosure, content, default-collapsed behavior and all prediction / bet interactions are unchanged.
