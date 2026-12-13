@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.10.3",
-  name: "Daily Ledger Performance and Three-Discipline Shadow Comparison",
+  version: "5.10.4",
+  name: "Collapsible War Room Commissioner Summary",
   built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -89,6 +89,7 @@ export const RELEASE = {
     shadowBookPricedYieldOnly: true,
     shadowInsertTimestampDateContract: true,
     dailyLedgerWinLossAndUnits: true,
+    warRoomCommissionerSummaryDisclosure: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

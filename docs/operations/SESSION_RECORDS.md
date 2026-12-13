@@ -91,3 +91,10 @@ Grouping runs for display must be non-destructive. A grouped view is an array of
 - Recommendation: keep Standard as the live baseline. Strict is more selective and Loose more permissive; both remain counterfactual until settled book-priced evidence demonstrates an improvement. Standard remains the live baseline during comparison. Do not select Loose solely for volume.
 - Tests added: three Ledger daily-performance tests and one Strict / Standard / Loose aggregation test. Focused validation now totals 12/12 Ledger tests and 10/10 Shadow Lab tests (22/22 combined). Full application typecheck / Next build / ESLint remain pending Vercel; no deployment is claimed.
 
+## 2026-12-12 — War Room commissioner summary disclosure (v5.10.4)
+
+- Source base: `3a5322a` is a partial commit prefix only; the full SHA/current remote main could not be independently resolved in this sandbox. The working tree was reconstructed from the saved base archive and the ordered v5.10.0–v5.10.3 package chain. The delivery carries forward all 22 v5.10.3 package paths plus the new disclosure change.
+- UI: use native `<details>/<summary>` with no `open` attribute. Keep the compact fresh-play / newly-risked label visible; put memo, metrics, repeats, funnel and near-miss notes inside; keep all pick cards and controls outside. This mirrors the Agent Transcript disclosure and preserves keyboard activation.
+- Summary calculation: positive-unit predictions with `carried !== true` only; round newly risked units to cents. Do not mutate prediction objects. The visible title uses the new-play count and separately identifies earlier standing picks.
+- Verify focused tests, syntax, archive path/hash contracts and Vercel separately. Full app typecheck / Next build / ESLint and phone acceptance remain pending if not executed in the current delivery.
+

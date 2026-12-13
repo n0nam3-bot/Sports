@@ -26,6 +26,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md`](decisions/005-pregame-combat-snapshots-and-scoreboard-bet-calibration.md) — capture sportsbook and combat markets from both interactive and daily ingestion, and distinguish forecast calibration from actual settled Ledger BET performance.
 - [`decisions/006-strategy-pipeline-integrity-and-agent-activity.md`](decisions/006-strategy-pipeline-integrity-and-agent-activity.md) — v5.9.0 safeguards for injury coverage, posted prices, independent confirmation, reviewer attribution and activity telemetry.
 - [`decisions/007-prospective-shadow-evaluation.md`](decisions/007-prospective-shadow-evaluation.md) — v5.10.0 no-stake Strict / Standard / Loose and reviewer counterfactual evaluation boundaries (Strict added in v5.10.3).
+- [`decisions/008-collapsible-war-room-commissioner-summary.md`](decisions/008-collapsible-war-room-commissioner-summary.md) — keep the new-play / newly-risked summary visible while placing commissioner memo, funnel and risk notes behind an accessible disclosure.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

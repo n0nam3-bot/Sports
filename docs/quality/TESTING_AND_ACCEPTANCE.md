@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- A TypeScript AST inventory currently counts 317 direct `test()` call expressions across 27 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
+- A TypeScript AST inventory currently counts 326 direct `test()` call expressions across 28 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -163,4 +163,13 @@ Before shipping an update-pipeline change:
 - Losses subtract the full suggested stake from unit P&L. Wins use the stored American price. The daily summary follows the active All / Official / Community, sport and engine filters. Actual placed stakes/prices remain in My Bets.
 - Strategy Shadow Lab shows Strict, Standard and Loose as no-stake alternatives from the same pre-review slate. Each has separate sample / W–L / book-priced yield / Brier stats. The production-selected discipline is not changed by these shadow results.
 - Focused acceptance: `tests/ledger.test.ts` daily summary, duplicate suppression, carried / lean exclusion, pending / push / void handling and positive / negative NET P&L; `tests/shadow-evaluation.test.ts` separate Strict / Standard / Loose aggregation; full Next TypeScript / production build and phone acceptance after Actions extraction.
+
+## v5.10.4 War Room commissioner summary disclosure acceptance
+
+- The commissioner analysis panel immediately above the pick cards is a native `<details>` disclosure and starts collapsed on initial render. The visible summary remains above the picks and reads the number of newly released positive-unit plays plus newly risked units (for example, `4 PLAYS · 2.5u RISKED`).
+- Expanding the summary reveals the existing commissioner headline / memo, total exposure and probability metrics, earlier-ledger repeat references, candidate funnel and near-miss / data-gap notes. Collapsing it hides that analysis only; pick cards and bet controls remain visible and usable.
+- The disclosure is keyboard accessible through the native `<summary>` control, exposes a descriptive accessible label, and shows a changing show / hide affordance. It has no `open` attribute by default.
+- The compact count and risk amount exclude carried picks, zero-unit leans, non-finite stake values and non-positive stakes. Carried context does not inflate new plays or newly risked units. Summary generation does not mutate source predictions.
+- No API, database, selection, discipline, staking, transcript, grading or Ledger behavior changes.
+- Focused checks in this package: `tests/war-room-summary.test.ts` (5 tests) and TSX syntax transpilation. Full application typecheck, full suite, Next production build and ESLint remain separate acceptance gates.
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, Ban, Brain, CalendarDays, CheckCircle2, CircleDot, Cpu, Flame,
+  Activity, Ban, Brain, CalendarDays, CheckCircle2, CircleDot, Cpu, Flame, ChevronDown,
   Gauge, Loader2, Lock, Play, RefreshCw, ShieldAlert, Siren, Sparkles, Ticket,
   TrendingUp, Users2, XOctagon, Repeat, SlidersHorizontal, Shuffle, ToggleLeft, ToggleRight,
 } from "lucide-react";
@@ -14,6 +14,7 @@ import { MARKET_OPTIONS, optionsForSports, type MarketOption } from "@/lib/marke
 import { DISCIPLINES } from "@/lib/discipline";
 import { fairAmerican } from "@/lib/edge";
 import { selectPregameOdds } from "@/lib/pregame-odds";
+import { summarizeNewWarRoomPlays } from "@/lib/war-room-summary";
 
 const LAYER_DOT: Record<string, string> = {
   scout: "#39d5ff",
@@ -102,8 +103,10 @@ export default function WarRoom(props: {
   // After a re-run the slip shows the day's whole card: this run's new plays plus earlier ones that still stand.
   // The commissioner's headline counts only what this run adds, so the exposure figure reconciles the two.
   const exposureUnits = Number(predictions.reduce((s, p) => s + p.units, 0).toFixed(2));
-  const newUnits = Number(predictions.filter((p) => !p.carried).reduce((s, p) => s + p.units, 0).toFixed(2));
-  const hasStanding = predictions.some((p) => p.carried);
+  const newPlaySummary = summarizeNewWarRoomPlays(predictions);
+  const newUnits = newPlaySummary.units;
+  const standingCount = predictions.filter((p) => p.carried).length;
+  const hasStanding = standingCount > 0;
   const council = card?.council;
   const allV5 = predictions.length > 0 && predictions.every((p) => p.modelProb != null);
   const includedCount = useMemo(
@@ -385,59 +388,89 @@ export default function WarRoom(props: {
           <div className="flex flex-wrap items-center gap-3">
             <Ticket className="h-6 w-6 text-[#37ff8b]" />
             <h2 className="font-display text-2xl font-bold uppercase tracking-tight title-stroke">
-              The Slip <span className="text-[#37ff8b]">{"//"} {predictions.length} play{predictions.length === 1 ? "" : "s"}</span>
+              The Slip <span className="text-[#37ff8b]">{"//"} {newPlaySummary.count} new play{newPlaySummary.count === 1 ? "" : "s"}</span>
             </h2>
             <Chip tone="green"><Flame className="h-3 w-3" /> council approved</Chip>
             {council.discipline && <Chip tone="slate">{council.discipline} discipline</Chip>}
+            {hasStanding && <Chip tone="cyan">{standingCount} earlier standing</Chip>}
           </div>
 
-          <Panel className="panel-glow p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-3xl">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-[#ff3d81]">commissioner&apos;s verdict</div>
-                <h3 className="mt-1 font-display text-xl font-bold text-[#d7e3f0]">{council.headline}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-[#8fa3bd]">{council.memo}</p>
-              </div>
-              <div className="flex gap-5 font-mono text-right text-[11px]">
-                <div>
-                  <div className="text-[9px] uppercase tracking-[0.2em] text-[#5f7089]">exposure</div>
-                  <div className="text-xl font-bold text-[#37ff8b]">{exposureUnits}u</div>
+          <Panel className="panel-glow p-4 sm:p-5">
+            <details className="group">
+              <summary
+                aria-label={`Show or hide commissioner analysis for ${newPlaySummary.count} new plays`}
+                className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none transition hover:bg-white/[0.025] focus-visible:ring-2 focus-visible:ring-[#39d5ff]/60 [&::-webkit-details-marker]:hidden"
+              >
+                <span className="min-w-0">
+                  <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d7e3f0] sm:text-xs">
+                    {newPlaySummary.count > 0 ? `${newPlaySummary.count} play${newPlaySummary.count === 1 ? "" : "s"}` : "no new plays"}
+                    {" · "}{newUnits.toFixed(2).replace(/\.?0+$/, "")}u risked
+                  </span>
+                  <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.14em] text-[#5f7089]">
+                    commissioner&apos;s verdict · slate analysis · risk notes
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
                   {hasStanding && (
-                    <div className="mt-0.5 text-[9px] tracking-[0.06em] text-[#5f7089]" title="what this run adds vs. what earlier runs already put on the ledger">
-                      {newUnits}u new · {Number((exposureUnits - newUnits).toFixed(2))}u on ledger
-                    </div>
+                    <span className="hidden font-mono text-[9px] uppercase tracking-[0.1em] text-[#39d5ff] sm:inline">
+                      {standingCount} earlier picks stand
+                    </span>
                   )}
-                </div>
-                <div>
-                  <div className="text-[9px] uppercase tracking-[0.2em] text-[#5f7089]">{allV5 ? "avg win prob" : "avg conf"}</div>
-                  <div className="text-xl font-bold text-[#39d5ff]">
-                    {(predictions.reduce((s, p) => s + (p.modelProb != null ? p.modelProb * 100 : p.confidence), 0) / predictions.length).toFixed(0)}
-                    {allV5 ? "%" : ""}
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#8fa3bd] group-open:hidden">show details</span>
+                  <span className="hidden font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#8fa3bd] group-open:inline">hide details</span>
+                  <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#39d5ff] transition-transform duration-200 group-open:rotate-180" />
+                </span>
+              </summary>
+
+              <div className="mt-4 border-t border-white/6 pt-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="max-w-3xl">
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-[#ff3d81]">commissioner&apos;s verdict</div>
+                    <h3 className="mt-1 font-display text-xl font-bold text-[#d7e3f0]">{council.headline}</h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#8fa3bd]">{council.memo}</p>
+                  </div>
+                  <div className="flex gap-5 font-mono text-right text-[11px]">
+                    <div>
+                      <div className="text-[9px] uppercase tracking-[0.2em] text-[#5f7089]">total exposure</div>
+                      <div className="text-xl font-bold text-[#37ff8b]">{exposureUnits}u</div>
+                      {hasStanding && (
+                        <div className="mt-0.5 text-[9px] tracking-[0.06em] text-[#5f7089]" title="what this run adds vs. what earlier runs already put on the ledger">
+                          {newUnits}u new · {Number((exposureUnits - newUnits).toFixed(2))}u on ledger
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-[9px] uppercase tracking-[0.2em] text-[#5f7089]">{allV5 ? "avg win prob" : "avg conf"}</div>
+                      <div className="text-xl font-bold text-[#39d5ff]">
+                        {(predictions.reduce((s, p) => s + (p.modelProb != null ? p.modelProb * 100 : p.confidence), 0) / predictions.length).toFixed(0)}
+                        {allV5 ? "%" : ""}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-            {!!council.repeats?.length && (
-              <div className="mt-3 border-t border-white/6 pt-3">
-                <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#39d5ff]">
-                  <Repeat className="h-3.5 w-3.5" /> already on your ledger — not re-staked
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {council.repeats.slice(0, 8).map((r, i) => (
-                    <span
-                      key={i}
-                      className="clip-tag border border-[#39d5ff]/20 bg-[#39d5ff]/6 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#7fd4f5]"
-                      title={`first released on run #${r.firstRunId} — counts once`}
-                    >
-                      {r.pick} · run #{r.firstRunId} · {r.outcome}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+                {!!council.repeats?.length && (
+                  <div className="mt-3 border-t border-white/6 pt-3">
+                    <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#39d5ff]">
+                      <Repeat className="h-3.5 w-3.5" /> already on your ledger — not re-staked
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {council.repeats.slice(0, 8).map((r, i) => (
+                        <span
+                          key={i}
+                          className="clip-tag border border-[#39d5ff]/20 bg-[#39d5ff]/6 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#7fd4f5]"
+                          title={`first released on run #${r.firstRunId} — counts once`}
+                        >
+                          {r.pick} · run #{r.firstRunId} · {r.outcome}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-            <Funnel council={council} />
-            <Passed items={council.avoided} />
+                <Funnel council={council} />
+                <Passed items={council.avoided} />
+              </div>
+            </details>
           </Panel>
 
           <div className="grid gap-4 lg:grid-cols-2">

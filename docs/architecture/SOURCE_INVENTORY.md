@@ -39,7 +39,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/scoreboard-view.tsx` — Scoreboard with forecast calibration, compact per-sport forecast rows, separate settled moneyline BET W-L / calibration overlay, Brier / market comparison and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
-- `src/components/war-room.tsx` — Control deck, funnel, slate board, released plays / leans, and per-game frozen pregame ML / spread / total / team totals plus saved analysis in Tonight's Board.
+- `src/components/war-room.tsx` — Control deck, collapsed-by-default commissioner analysis disclosure, released plays / leans, and per-game frozen pregame markets plus saved analysis in Tonight's Board.
 
 ## Database
 
@@ -51,6 +51,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/lib/agents.ts` — Database-backed reviewer playbook lifecycle, seeding, reset / restore, credit and automatic ladders.
 - `src/lib/agent-activity.ts` — Pure aggregation of privacy-safe per-run agent activity across the most recent run window.
 - `src/lib/shadow-evaluation.ts` — Pure aggregation of Strict / Standard / Loose selection counterfactuals and reviewer TRIM / VETO outcomes; excludes model-priced returns and de-duplicates repeated slate candidates.
+- `src/lib/war-room-summary.ts` — Pure new-play / newly-risked summary for the compact War Room disclosure; carried picks and zero / invalid stakes are excluded.
 - `src/lib/bets.ts` — Personal My Bets tracker validation, settlement and summary.
 - `src/lib/candidate.ts` — Candidate types, clusters, buckets and formatting.
 - `src/lib/combat.ts` — Shared fighter-strength helper.
@@ -84,7 +85,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 321 direct `test()` call expressions across 27 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 326 direct `test()` call expressions across 28 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
@@ -100,6 +101,7 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), single-open date toggle, Ledger-only hiding of carried references while Log retains them, and unique date-level W–L / unit-P&L summaries that exclude carried rows and leans.
 - `tests/schema-upgrade.test.ts` — verifies full pregame snapshot and shadow-evaluation table bootstrap, additive column upgrade, idempotent identity indexes and JSONB persistence.
 - `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only), initially-selected veto eligibility and compile-time Date-only Drizzle insert contract.
+- `tests/war-room-summary.test.ts` — newly released play count / newly risked units, carried-row exclusion, rounding and immutability.
 - `tests/grading.test.ts`
 - `tests/helpers.ts`
 - `tests/ledger-export.integration.test.ts`

@@ -52,3 +52,8 @@ Daily Vercel Cron
 ## Evidence limits
 
 Fake ESPN / PGlite tests prove local deterministic behaviour only. They do not prove current ESPN feed compatibility, actual Vercel deployment, production DB behaviour or phone layout. Activity telemetry also cannot establish an agent's skill without prospective counterfactual outcomes. Verify live feeds, Actions, Vercel, production DB, shadow evaluation and phone layout separately.
+
+### War Room presentation
+
+The released-pick cards stay visible while the commissioner headline / memo, run exposure and probability, repeats, selection funnel and near-miss notes are inside a collapsed-by-default native disclosure. The summary row shows the fresh positive-unit play count and newly risked units; carried references are excluded from those figures. This is presentation-only and does not affect the engine or card.
+
