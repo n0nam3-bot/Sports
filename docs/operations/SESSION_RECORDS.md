@@ -105,3 +105,12 @@ Grouping runs for display must be non-destructive. A grouped view is an array of
 - Verified: v5.10.5 package path / CRC / hash validation; summary helper tests 6/6; TSX syntax transpilation; static neutral-style contract; final ZIP exact path / CRC / SHA-256 verification. Full app typecheck, full suite, Next build and ESLint not run because dependencies are unavailable.
 - Actions: PENDING upload and extraction. Vercel: PENDING full TypeScript and production build. Live / phone: PENDING `/api/version` v5.10.6 and neutral-gray visual confirmation.
 - Release: v5.10.6 application marker only; engine v6 / prompt v6 / playbook v6 unchanged.
+
+
+## 2026-12-12 — Automatic scroll when switching Ledger dates (v5.10.7)
+
+- User issue: after opening commissioner details or an Agent Transcript for one day, selecting another day could leave the viewport at the old scroll offset after the old expanded day collapsed.
+- Change: map each slate date to its date-header button. When a different non-null `expandedDate` is committed, `useEffect` schedules `scrollIntoView({ block: "start" })` in `requestAnimationFrame`. The header has `scroll-mt-24` and smooth motion is disabled when `prefers-reduced-motion` is requested.
+- No auto-scroll on initial mount or when collapsing the current date. A date opened after a filter/section reset still receives the auto-scroll. One-open-date state and all data / pick behavior remain unchanged.
+- Focused checks: Ledger tests 13/13; pure Ledger helper strict typecheck; syntax transpilation for four TS/TSX files; prior v5.10.6 package 28 exact paths / CRC / 27 SHA-256 values verified.
+- Full app typecheck, full suite, Next build and ESLint not run (project `node_modules` unavailable); Vercel and phone acceptance pending.

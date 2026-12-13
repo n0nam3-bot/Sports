@@ -189,3 +189,12 @@ Before shipping an update-pipeline change:
 - The visible play count, expanded memo / metrics / repeats / funnel / risk notes, pick table, bet controls and Agent Transcript remain unchanged. Cyan standing-pick references and amber risk notes retain their semantic meanings.
 - The War Room disclosure and Log behavior are unchanged. No API, database, selection, price, stake, grading or playbook behavior changes.
 - Static UI contract: assert the Ledger disclosure class contains the neutral surface / border tokens, the chevron uses gray tokens, and no `#ff3d81` remains within `LedgerCommissionerDisclosure`. Full Vercel typecheck / Next build and phone visual acceptance remain separate checks.
+
+
+## v5.10.7 automatic Ledger date navigation
+
+- With a long date expanded (including a commissioner disclosure or Agent Transcript), opening another slate date must automatically scroll the newly selected date header to the top of the viewport after the old date collapses. The scroll target must be the header for the selected date, not the run body or a transcript.
+- The date header has a scroll margin that prevents it being hidden behind the application header. Use smooth scrolling unless `prefers-reduced-motion: reduce` is active.
+- Initial page render with the most recent date already open must not jump. Collapsing the currently open date must not scroll. Re-opening a date after a section/filter reset must scroll to the newly opened date.
+- Only one date remains open. Same-date run cards, their commissioner disclosures, pick tables, bet controls, Agent Transcripts and daily W–L / NET summaries remain unchanged.
+- Focused Ledger tests: 13/13 pass; pure Ledger helper strict typecheck passes; changed-file TypeScript syntax transpilation reports zero diagnostics. Full app typecheck, Next production build and ESLint remain separate Vercel acceptance checks.

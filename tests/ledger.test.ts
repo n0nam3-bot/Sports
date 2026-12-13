@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRunsByDate, isLogRun, ledgerCount, predictionsForSection, predictionProfitUnits, runKind, splitRuns, summarizeDailyLedger, toggleExpandedDate, type RunLike } from "../src/components/ledger";
+import { groupRunsByDate, isLogRun, ledgerCount, predictionsForSection, predictionProfitUnits, runKind, splitRuns, summarizeDailyLedger, shouldAutoScrollToExpandedDate, toggleExpandedDate, type RunLike } from "../src/components/ledger";
 
 const fresh = { carried: false };
 const standing = { carried: true };
@@ -79,6 +79,14 @@ test("the date accordion allows only one open date and closes the current date w
   assert.equal(toggleExpandedDate(null, "2026-12-09"), "2026-12-09");
   assert.equal(toggleExpandedDate("2026-12-09", "2026-12-08"), "2026-12-08", "opening another date replaces the open date");
   assert.equal(toggleExpandedDate("2026-12-09", "2026-12-09"), null, "tapping the open date collapses it");
+});
+
+test("opening a different slate date requests an automatic scroll, but collapsing or keeping the same date does not", () => {
+  assert.equal(shouldAutoScrollToExpandedDate(null, "2026-12-12"), true, "opening a date after a filter reset should scroll to its header");
+  assert.equal(shouldAutoScrollToExpandedDate("2026-12-12", "2026-12-11"), true, "switching dates should return the viewport to the newly opened date");
+  assert.equal(shouldAutoScrollToExpandedDate("2026-12-12", "2026-12-12"), false, "the initial open date or same date should not jump");
+  assert.equal(shouldAutoScrollToExpandedDate("2026-12-12", null), false, "collapsing a date should not scroll");
+  assert.equal(shouldAutoScrollToExpandedDate(null, null), false);
 });
 
 test("date grouping puts separately-run sports together without merging or reordering their runs", () => {

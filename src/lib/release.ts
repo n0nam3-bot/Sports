@@ -1,6 +1,6 @@
 export const RELEASE = {
-  version: "5.10.6",
-  name: "Neutral Gray Prediction Ledger Disclosure",
+  version: "5.10.7",
+  name: "Automatic Scroll to Selected Ledger Date",
   built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
@@ -92,6 +92,7 @@ export const RELEASE = {
     warRoomCommissionerSummaryDisclosure: true,
     ledgerCommissionerSummaryDisclosure: true,
     neutralLedgerCommissionerDisclosure: true,
+    ledgerAutoScrollToSelectedDate: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",

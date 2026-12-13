@@ -35,7 +35,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 - `src/components/ledger-export.tsx` — Ledger text copy control and clipboard fallback.
 - `src/components/ledger.ts` — Pure Ledger / Log classification, section-specific carried-reference visibility, non-destructive slate-date grouping, and unique daily W–L / suggested-unit P&L aggregation.
 - `src/components/my-bets-view.tsx` — Personal My Bets workspace view.
-- `src/components/runs-view.tsx` — Prediction Ledger / Log grouped by slate date; Ledger hides carried-reference rows, shows date-level W–L / units, and renders a collapsed commissioner-analysis disclosure per independent run immediately above its picks; Log retains carried references and its existing council context; original run records remain separate.
+- `src/components/runs-view.tsx` — Prediction Ledger / Log grouped by slate date; Ledger hides carried-reference rows, shows date-level W–L / units, renders a collapsed commissioner-analysis disclosure per independent run immediately above its picks, and scrolls a newly opened date header into view after the previous expanded date collapses; Log retains carried references and its existing council context; original run records remain separate.
 - `src/components/scoreboard-view.tsx` — Scoreboard with forecast calibration, compact per-sport forecast rows, separate settled moneyline BET W-L / calibration overlay, Brier / market comparison and admin daily-job action.
 - `src/components/types.ts` — Client-side API response type mirror.
 - `src/components/ui.tsx` — Shared UI primitives.
@@ -85,7 +85,7 @@ Generated from the delivered source tree matching the recorded public `main` bas
 
 ## Tests and fixtures
 
-The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 327 direct `test()` call expressions across 28 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
+The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fake ESPN. A TypeScript AST inventory currently counts 328 direct `test()` call expressions across 28 test files. This inventory count is not a substitute for runner output and does not claim that the full suite ran.
 
 - `tests/bets.test.ts`
 - `tests/daily-job.test.ts`
@@ -98,7 +98,7 @@ The suite is Node `node:test` via `tsx`; integration coverage uses PGlite and fa
 - `tests/pregame-odds.test.ts` — full-market snapshot selection, coverage preservation, and no live-price substitution.
 - `tests/pregame-snapshot.test.ts` — odds/combat field retention, partial-feed merge and legacy snapshot compatibility.
 - `tests/scoreboard-bets.test.ts` — positive-stake market filtering, Ledger deduplication, settled W-L and BET calibration.
-- `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), single-open date toggle, Ledger-only hiding of carried references while Log retains them, and unique date-level W–L / unit-P&L summaries that exclude carried rows and leans.
+- `tests/ledger.test.ts` — Ledger / Log classification, badge count, same-date grouping (no run merge), single-open date toggle, automatic scroll trigger only when a different date opens (not on initial render or collapse), Ledger-only hiding of carried references while Log retains them, and unique date-level W–L / unit-P&L summaries that exclude carried rows and leans.
 - `tests/schema-upgrade.test.ts` — verifies full pregame snapshot and shadow-evaluation table bootstrap, additive column upgrade, idempotent identity indexes and JSONB persistence.
 - `tests/shadow-evaluation.test.ts` — book-vs-model price accounting, W-L / push / void handling, repeated-run deduplication, actual-card overlap, reviewer trim Brier (applied, non-zero trims only), initially-selected veto eligibility and compile-time Date-only Drizzle insert contract.
 - `tests/war-room-summary.test.ts` — shared War Room / Ledger compact label, newly released positive-unit count / newly risked units, carried-row exclusion, rounding, immutability, singular / plural and zero-play formatting.

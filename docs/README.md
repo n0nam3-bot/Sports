@@ -28,6 +28,7 @@ Start with [`../HANDOFF.md`](../HANDOFF.md) for current status and [`../AGENTS.m
 - [`decisions/007-prospective-shadow-evaluation.md`](decisions/007-prospective-shadow-evaluation.md) — v5.10.0 no-stake Strict / Standard / Loose and reviewer counterfactual evaluation boundaries (Strict added in v5.10.3).
 - [`decisions/008-collapsible-war-room-commissioner-summary.md`](decisions/008-collapsible-war-room-commissioner-summary.md) — keep the new-play / newly-risked summary visible while placing commissioner memo, funnel and risk notes behind an accessible disclosure.
 - [`decisions/009-prediction-ledger-commissioner-disclosure.md`](decisions/009-prediction-ledger-commissioner-disclosure.md) — mirror the compact commissioner disclosure inside every run card in each date-grouped Prediction Ledger panel, directly above that run’s picks.
+- [`decisions/010-ledger-date-auto-scroll.md`](decisions/010-ledger-date-auto-scroll.md) — automatically return the viewport to the newly opened slate-date header when switching away from a long expanded day.
 
 ## Quality
 - [`quality/TESTING_AND_ACCEPTANCE.md`](quality/TESTING_AND_ACCEPTANCE.md) — test commands, historical baseline, validation boundaries and release acceptance.

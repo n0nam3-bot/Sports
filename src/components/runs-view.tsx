@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown, CircleCheck, Filter, Globe, Lock, RefreshCw, ScrollText,
   Star, Target, TrendingUp, Vault,
@@ -9,7 +9,7 @@ import type { BetC, CouncilC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import { groupRunsByDate, predictionProfitUnits, predictionsForSection, runKind, splitRuns, summarizeDailyLedger, toggleExpandedDate } from "./ledger";
+import { groupRunsByDate, predictionProfitUnits, predictionsForSection, runKind, shouldAutoScrollToExpandedDate, splitRuns, summarizeDailyLedger, toggleExpandedDate } from "./ledger";
 import { LedgerExport } from "./ledger-export";
 import { formatNewWarRoomPlaySummary, summarizeNewWarRoomPlays } from "@/lib/war-room-summary";
 
@@ -288,6 +288,26 @@ export default function RunsView({
   const dateGroups = useMemo(() => groupRunsByDate(sorted), [sorted]);
   // One slate date at a time; the most recent date is open initially.
   const [expandedDate, setExpandedDate] = useState<string | null>(dateGroups[0]?.date ?? null);
+  const dateHeaderRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const previousExpandedDate = useRef<string | null>(expandedDate);
+
+  // Replacing a long open day can collapse a large block above the newly selected day.
+  // Scroll its header back to the top after React commits the new layout so users land
+  // at the beginning of that day's runs instead of halfway down its transcript/details.
+  useEffect(() => {
+    const previousDate = previousExpandedDate.current;
+    previousExpandedDate.current = expandedDate;
+    if (!shouldAutoScrollToExpandedDate(previousDate, expandedDate)) return;
+
+    const target = dateHeaderRefs.current.get(expandedDate!);
+    if (!target) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [expandedDate]);
 
   // ---- sports that appear in runs ----
   const activeSports = useMemo(() => {
@@ -512,9 +532,14 @@ export default function RunsView({
           return (
             <Panel key={group.date} className="overflow-hidden p-0">
               <button
+                ref={(node) => {
+                  if (node) dateHeaderRefs.current.set(group.date, node);
+                  else dateHeaderRefs.current.delete(group.date);
+                }}
+                data-slate-date-header={group.date}
                 onClick={() => setExpandedDate((current) => toggleExpandedDate(current, group.date))}
                 aria-expanded={groupOpen}
-                className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left transition hover:bg-white/[0.025]"
+                className="scroll-mt-24 flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left transition hover:bg-white/[0.025]"
               >
                 <span className="font-display text-[16px] font-bold text-[#e8f1fb]">
                   {(() => {

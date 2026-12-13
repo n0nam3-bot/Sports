@@ -151,3 +151,8 @@ export function groupRunsByDate<T extends { slateDate: string }>(runs: readonly 
 export function toggleExpandedDate(current: string | null, date: string): string | null {
   return current === date ? null : date;
 }
+
+/** Scroll to the date header only when a different date becomes open. */
+export function shouldAutoScrollToExpandedDate(previous: string | null, next: string | null): boolean {
+  return next !== null && next !== previous;
+}
