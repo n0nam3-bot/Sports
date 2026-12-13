@@ -65,7 +65,7 @@ Before shipping an update-pipeline change:
 
 ## Current test inventory
 
-- A TypeScript AST inventory currently counts 316 direct `test()` call expressions across 27 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
+- A TypeScript AST inventory currently counts 317 direct `test()` call expressions across 27 test files. This is a source inventory only, not a claim that the full suite ran in the current delivery. Report actual runner output separately.
 
 ## v5.6.0 War Room / Scoreboard acceptance
 
@@ -75,12 +75,22 @@ Before shipping an update-pipeline change:
 - Live Vercel deployment, database migration and phone acceptance remain pending until observed.
 
 
+## v5.10.2 Prediction Ledger carried-reference visibility acceptance
+
+- A date-grouped Ledger run renders only fresh predictions (`carried !== true`). A row flagged carried must not appear faded, greyed, or otherwise in the Ledger table.
+- A run that also carries earlier selections may still appear because it released fresh rows; its carried rows are omitted and its per-run visible counts are derived from fresh rows only.
+- Repeat-only runs remain in Log. Their carried references and the “Earlier Ledger picks · reference only” notice remain visible there.
+- Source run / prediction records are not deleted, rewritten, merged or reordered. Dedupe, grading, settled W-L / P&L, export and personal bet controls remain unchanged.
+- Focused checks in this package: Ledger tests 9/9 and Shadow Lab tests 9/9 (18/18 combined). Pure Ledger helper strict typecheck and changed-file syntax checks pass. Full app typecheck, full suite, PGlite / Drizzle integration, Next production build and ESLint remain NOT RUN until dependencies / Vercel are available.
+- Post-deploy phone acceptance: open Ledger and verify no carried rows; open Log and confirm repeat references remain; check a date containing multiple independent sport runs and confirm they remain separately identifiable.
+
 ## v5.7.0 Pregame Odds + Date-Grouped Ledger acceptance
 
 - Runs with the same `slateDate` appear under one date panel even when NBA, NHL, NFL or other sports were run separately. Opening that panel shows all of its independent runs and prediction tables together.
 - Each child run retains its own ID, Official / Community identity, sport labels, run time, council output, transcript, picks, grading and personal bet controls. Date grouping must not merge records or change Ledger statistics / export.
 - The newest date panel opens by default; the date panel can be collapsed / reopened; sport, engine, section and ownership filters still filter the underlying runs before grouping.
-- In Log, repeat-only runs with `carried` predictions show an explicit “Earlier Ledger picks · reference only” explanation and mark the individual carried rows. Carried references do not become new picks and are not counted again. Passes / failures with no carried rows remain separately identified.
+- In Prediction Ledger, no row flagged `carried: true` may render; date groups continue to show each independent run and the pick only where it was first released. Ledger per-run row counts / record summaries must be based on visible fresh predictions, with no gray carried rows or carried-reference labels.
+- In Log, repeat-only runs with `carried` predictions continue to show the explicit “Earlier Ledger picks · reference only” explanation and individual carried rows. Carried references do not become new picks and are not counted again. Passes / failures with no carried rows remain separately identified. Switching sections must not mutate the source `RunC` objects or change grading, dedupe, export or My Bets.
 - Tonight's Board uses a complete two-sided current quote before kickoff, otherwise a complete saved pregame pair. Live / final cards use only the saved pair; never stitch partial quotes or substitute a live quote. Missing / incomplete snapshots remain unavailable rather than fabricated.
 - Focused source tests: `tests/ledger.test.ts` date-grouping contract (7/7); `tests/forecast.test.ts` pregame snapshot / odds-selection contract (16/16). Full `npm test`, app/test typecheck, Next build and ESLint must be run after dependencies are available; do not infer them from syntax transpilation.
 

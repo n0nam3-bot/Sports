@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRunsByDate, isLogRun, ledgerCount, runKind, splitRuns, toggleExpandedDate, type RunLike } from "../src/components/ledger";
+import { groupRunsByDate, isLogRun, ledgerCount, predictionsForSection, runKind, splitRuns, toggleExpandedDate, type RunLike } from "../src/components/ledger";
 
 const fresh = { carried: false };
 const standing = { carried: true };
@@ -92,4 +92,18 @@ test("date grouping puts separately-run sports together without merging or reord
   assert.deepEqual(grouped.map((g) => g.runs.map((r) => r.sports[0])), [["nba", "nhl"], ["nfl"]]);
   assert.equal(grouped.flatMap((g) => g.runs).length, runs.length, "grouping keeps each original run exactly once");
   assert.deepEqual(groupRunsByDate([]), []);
+});
+
+
+test("Prediction Ledger hides carried references while Log retains them", () => {
+  const predictions = [
+    { id: 1, carried: false, pick: "fresh moneyline" },
+    { id: 2, carried: true, pick: "earlier spread reference" },
+    { id: 3, pick: "legacy fresh pick" },
+  ];
+  const original = predictions.map((prediction) => ({ ...prediction }));
+
+  assert.deepEqual(predictionsForSection(predictions, "ledger"), [predictions[0], predictions[2]]);
+  assert.deepEqual(predictionsForSection(predictions, "log"), predictions);
+  assert.deepEqual(predictions, original, "the display filter must not mutate original run records");
 });

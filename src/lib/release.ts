@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.10.1",
-  name: "Shadow Lab Drizzle Timestamp Insert Fix",
-  built: "2026-12-10",
+  version: "5.10.2",
+  name: "Ledger Carry Reference Visibility",
+  built: "2026-12-12",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -41,6 +41,7 @@ export const RELEASE = {
     privateWorkspaces: true,
     duplicateProtection: true,
     ledgerLogSplit: true,
+    ledgerHidesCarriedReferences: true,
     scoreboard: true,
     dailyForecastJob: true,
     byoAiKeys: true,

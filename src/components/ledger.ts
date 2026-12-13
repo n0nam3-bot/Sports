@@ -6,8 +6,9 @@
  * failure. The server tags each run `productive` (it has pick rows of its own) and keeps the two groups
  * in separate windows (GET /api/runs), so a pile of idle runs can never push real ones out of the Ledger.
  *
- * Pure and dependency-free on purpose: Ledger / Log rules and non-destructive date grouping live here;
- * the view just draws them, and tests/ledger.test.ts pins the behaviour against representative payloads.
+ * Pure and dependency-free on purpose: Ledger / Log rules, section-specific prediction visibility and
+ * non-destructive date grouping live here; the view just draws them, and tests/ledger.test.ts pins the
+ * behaviour against representative payloads.
  */
 
 /** The slice of a run these helpers read (RunC satisfies it). */
@@ -16,6 +17,21 @@ export interface RunLike {
   /** set by GET /api/runs; absent on the single-run endpoint, so it is derived when missing */
   productive?: boolean;
   predictions: { carried?: boolean }[];
+}
+
+
+export type LedgerSection = "ledger" | "log";
+
+/**
+ * The daily Prediction Ledger shows each pick only where it was first released.
+ * Repeat-only references remain visible in Log for run-history context.
+ * This is a presentation filter only; it never mutates the source run records.
+ */
+export function predictionsForSection<T extends { carried?: boolean }>(
+  predictions: readonly T[],
+  section: LedgerSection,
+): T[] {
+  return predictions.filter((prediction) => section === "log" || !prediction.carried);
 }
 
 export type RunKind =

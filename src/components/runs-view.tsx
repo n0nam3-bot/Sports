@@ -9,7 +9,7 @@ import type { BetC, PredC, RunC } from "./types";
 import { CategoryChip, Chip, OutcomeChip, Panel, cx, fmtOdds } from "./ui";
 import { vaultFetch, loadLlmMode } from "./keys";
 import { BetControl, type BetSavePayload } from "./bet-control";
-import { groupRunsByDate, runKind, splitRuns, toggleExpandedDate } from "./ledger";
+import { groupRunsByDate, predictionsForSection, runKind, splitRuns, toggleExpandedDate } from "./ledger";
 import { LedgerExport } from "./ledger-export";
 
 function profit(p: PredC): number {
@@ -98,7 +98,7 @@ export default function RunsView({
   // ---- stats computation ----
   function computeStats(runList: RunC[]) {
     const seen = new Set<string>();
-    const preds = runList.flatMap((r) => r.predictions).filter(matchesEngine);
+    const preds = runList.flatMap((r) => r.predictions).filter((p) => !p.carried).filter(matchesEngine);
     let w = 0, l = 0, push = 0, pnlSum = 0, pendingCount = 0, modelPnl = 0, modelN = 0;
     let leanW = 0, leanL = 0;
     for (const p of preds) {
@@ -300,7 +300,7 @@ export default function RunsView({
           <StatBlock label="leans (no stake)" value={`${st.leanW}–${st.leanL}`} tone="text-[#9d7bff]" />
         )}
         <StatBlock label="pending" value={String(st.pending)} tone="text-[#ffb020]" />
-        
+
         {/* Dynamic breakdown blocks */}
         {viewMode === "all" && !sportFilter && officialStats.total > 0 && communityStats.total > 0 && (
           <>
@@ -308,14 +308,14 @@ export default function RunsView({
             <StatBlock label="community WR" value={communityStats.strike != null ? `${communityStats.strike.toFixed(1)}%` : "—"} tone="text-[#8fa3bd]" />
           </>
         )}
-        
+
         {sportFilter && viewMode === "all" && (
            <div className="hidden min-w-[200px] flex-1 items-center gap-3 md:flex">
              <Panel className="flex w-full items-center gap-3 px-4 py-2 border-[#39d5ff]/30">
                <TrendingUp className="h-4 w-4 text-[#39d5ff]" />
                <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-[#8fa3bd]">
-                 viewing <span className="text-[#39d5ff] font-bold">{sportFilter.toUpperCase()}</span> performance. 
-                 Official: {officialStats.wins}-{officialStats.losses} ({officialStats.strike?.toFixed(1)}%) | 
+                 viewing <span className="text-[#39d5ff] font-bold">{sportFilter.toUpperCase()}</span> performance.
+                 Official: {officialStats.wins}-{officialStats.losses} ({officialStats.strike?.toFixed(1)}%) |
                  Community: {communityStats.wins}-{communityStats.losses} ({communityStats.strike?.toFixed(1)}%)
                </p>
              </Panel>
@@ -327,7 +327,8 @@ export default function RunsView({
         Units P/L here assumes <b className="text-[#8fa3bd]">every</b> pick was bet at its suggested stake and price. Model-priced picks (most MMA
         markets) use our price floor, so that part is hypothetical — your book sets the real number. What <i>you</i> actually bet, at the price you
         actually got, lives in <b className="text-[#37ff8b]">My Bets</b>. (The record window is the latest 50 runs that released a pick;
-        passes and repeat-only runs live in the <b className="text-[#8fa3bd]">Log</b>.)
+        passes and repeat-only runs live in the <b className="text-[#8fa3bd]">Log</b>.) Carried repeat references are hidden from this Ledger view because
+        each slate date is already combined; use the Log when you need to inspect those repeat-run references.
       </p>
       <LedgerExport engine={engine} />
       </>
@@ -402,19 +403,21 @@ export default function RunsView({
                   {group.runs.map((r) => {
                     const isAdmin = !!r.isViewerRun;
                     const rp = r.predictions;
+                    // Ledger shows only newly released picks; Log may retain carried references for context.
+                    const visibleRp = predictionsForSection(rp, section);
                     // For per-run display, only count picks whose dedupeKey first appeared in THIS run
                     const seenInRun = new Set<string>();
-                    const uniqueRp = rp.filter((pick) => {
+                    const uniqueRp = visibleRp.filter((pick) => {
                       const key = pick.dedupeKey || String(pick.id);
                       if (pick.carried) return true; // carried = shown but not re-counted
                       if (seenInRun.has(key)) return false;
                       seenInRun.add(key);
                       return true;
                     });
-                    const playRp = rp.filter((pick) => pick.units > 0);
-                    const leanCount = rp.length - playRp.length;
+                    const playRp = visibleRp.filter((pick) => pick.units > 0);
+                    const leanCount = visibleRp.length - playRp.length;
                     const kind = runKind(r);
-                    const standing = rp.filter((pick) => pick.carried).length;
+                    const standing = section === "log" ? rp.filter((pick) => pick.carried).length : 0;
                     const freshPlays = playRp.filter((pick) => !pick.carried);
                     const rg = uniqueRp.filter((pick) => pick.units > 0 && pick.outcome !== "pending" && !pick.carried);
                     const rw = rg.filter((pick) => pick.outcome === "win").length;
@@ -487,7 +490,7 @@ export default function RunsView({
                             </div>
                           )}
 
-                          {rp.length > 0 ? (
+                          {visibleRp.length > 0 ? (
                             <div className="overflow-x-auto">
                               <table className="w-full min-w-[720px] border-collapse font-mono text-[11px]">
                                 <thead>
@@ -505,7 +508,7 @@ export default function RunsView({
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {rp.map((pick) => {
+                                  {visibleRp.map((pick) => {
                                     const firstStakeRun = pick.dedupeKey ? firstStakes.get(pick.dedupeKey) : null;
                                     const isDuplicate = firstStakeRun && firstStakeRun.id !== r.id;
                                     const firstWasAdmin = firstStakeRun?.isViewerRun;

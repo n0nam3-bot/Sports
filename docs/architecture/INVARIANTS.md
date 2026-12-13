@@ -45,7 +45,7 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 ## Ledger presentation and historical odds
 28. Tonight's Board must retain the saved pregame moneylines after kickoff and at final. Use only a complete two-sided quote from one source; never stitch partial prices or substitute an in-game quote and label it pregame. When no complete saved snapshot exists, show an honest unavailable state. Fade only supporting pregame context.
 29. Prediction Ledger date grouping is presentation-only. Group on `slateDate`, but preserve each original run ID, ownership, sport, predictions, dedupe identity, grading state and transcript; never merge run records or recompute ledger stats from the visual groups.
-30. The Log is a separate set of run records. A repeat-only Log run may display earlier Ledger predictions flagged `carried`; mark them as references, not new picks, and exclude them from Ledger record / P&L counting.
+30. Prediction Ledger and Log have distinct row-visibility rules. In the daily-grouped Prediction Ledger, hide every prediction flagged `carried` because that pick is already visible under its first-release run for the slate date. In Log, retain carried rows as explicitly labelled reference-only context. Never delete or mutate source predictions, dedupe keys, grading, bet controls, Ledger W-L / P&L or run history to achieve this presentation change.
 
 
 ## Pregame odds, combat snapshots and bet calibration (v5.8.1)
@@ -78,6 +78,7 @@ These rules are mandatory. See PROJECT_BIBLE §§0, 5–13, 18 and 20 for full r
 51. The public Roster API may return only aggregate Shadow Lab metrics. Its database query must select only fields required for aggregation; no matchup, pick, line, grading payload, run id, owner id, prompt, free-form reviewer text or credential may reach the browser.
 52. Shadow evidence never automatically changes model probabilities, disciplines, EV / confirmation thresholds, stake sizes, reviewer prompts or playbooks. Any strategy adjustment requires a separate owner-directed decision supported by settled samples, verified book prices, calibration and price-based performance.
 
-50. Drizzle inserts into `shadow_evaluations.start_time` require a JavaScript `Date`. Keep `ShadowEvaluationRecord.startTime` flexible (`Date | string`) for persisted / serialized data, but `NewShadowEvaluation.startTime` must be narrowed to `Date`; never bypass the insert contract with a cast.
+53. Drizzle inserts into `shadow_evaluations.start_time` require a JavaScript `Date`. Keep `ShadowEvaluationRecord.startTime` flexible (`Date | string`) for persisted / serialized data, but `NewShadowEvaluation.startTime` must be narrowed to `Date`; never bypass the insert contract with a cast.
 
-51. Shadow aggregate helpers must accept the narrow `ShadowAuditRecord` projection selected by the public Roster API. Do not widen it to `ShadowEvaluationRecord` or add private matchup / pick / grade fields merely to satisfy helper signatures; aggregation uses only the allow-listed counters and metrics.
+54. Shadow aggregate helpers must accept the narrow `ShadowAuditRecord` projection selected by the public Roster API. Do not widen it to `ShadowEvaluationRecord` or add private matchup / pick / grade fields merely to satisfy helper signatures; aggregation uses only the allow-listed counters and metrics.
+55. `predictionsForSection()` is the only section-specific visibility filter for prediction rows: Ledger returns only fresh rows (`carried !== true`); Log retains all rows, including carried references. Apply the same Ledger-only exclusion to displayed row summaries. The filter must return a new array and must not mutate API data or change source-run counts, grading, dedupe, export or personal-bet associations.
