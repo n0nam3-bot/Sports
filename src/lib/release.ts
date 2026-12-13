@@ -1,7 +1,7 @@
 export const RELEASE = {
-  version: "5.10.7",
-  name: "Automatic Scroll to Selected Ledger Date",
-  built: "2026-12-12",
+  version: "5.10.8",
+  name: "Scoreboard Sport and Ledger Reconciliation",
+  built: "2026-12-13",
   sports: ["NBA", "NFL", "NCAAF", "NCAAB", "MLB", "NHL", "UFC", "DWCS", "PFL"],
   features: {
     // engine
@@ -93,6 +93,11 @@ export const RELEASE = {
     ledgerCommissionerSummaryDisclosure: true,
     neutralLedgerCommissionerDisclosure: true,
     ledgerAutoScrollToSelectedDate: true,
+    // scoreboard reconciliation (5.10.8)
+    scoreboardForecastSportCanonicalization: true,
+    scoreboardForecastEventDeduplication: true,
+    scoreboardLedgerBetResultsBySport: true,
+    scoreboardUniquePublicLedgerWl: true,
   },
   mmaOdds: {
     source: "model (ESPN moneyline used when published)",
@@ -100,5 +105,4 @@ export const RELEASE = {
       "ESPN publishes no sportsbook price for most MMA markets, so UFC/DWCS/PFL picks are model-priced: each states our probability, our fair price and the worst price at which it is still a play. If ESPN does publish a bout moneyline, it is matched to fighters by athlete id and used as a real price.",
   },
 } as const;
-
 export const RELEASE_LABEL = `v${RELEASE.version} · ${RELEASE.name}`;

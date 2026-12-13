@@ -3,119 +3,154 @@
   "project": "NEONSLIP",
   "repository": "https://github.com/n0nam3-bot/Sports",
   "branch": "main",
-  "deliveryId": "2026-12-12-v5107-ledger-selected-date-auto-scroll",
-  "deliveryDate": "2026-12-12",
-  "baseMainSha": "3a5322a",
-  "baseMainShaNote": "PARTIAL_7_CHARACTER_PREFIX_FROM_OWNER_PROVIDED_V5_10_0_VERCEL_LOG_ONLY; FULL_40_CHARACTER_SHA_AND_CURRENT_REMOTE_MAIN_NOT_INDEPENDENTLY_RESOLVED; WORKING_SOURCE_RECONSTRUCTED_FROM_BASE_ARCHIVE_AND_ORDERED_V5_10_0_TO_V5_10_6_DELTA_PACKAGES; PRIOR_V5_10_6_PACKAGE_VERIFIED_28_EXACT_PATHS_ZIP_CRC_PASS_27_OF_27_NON_SELF_REFERENTIAL_HASHES; DO_NOT_TREAT_PREFIX_AS_FULL_SHA",
-  "applicationRelease": "5.10.7 \u2014 Automatic Scroll to Selected Ledger Date (ENGINE_VERSION 6; PROMPT_VERSION 6 and playbook v6 retained)",
-  "changelog": [
-    "Carry forward all 28 complete repo-relative files from the v5.10.6 package because no newer full public main SHA or later Actions/Vercel deployment was independently confirmed in this session. The exact prior package paths, ZIP CRC and all 27 recorded non-self-referential SHA-256 hashes were verified against its manifest.",
-    "When a different non-null slate date becomes the expanded Prediction Ledger date, automatically scroll that date header to the top of the viewport after React commits the layout. Date-header refs are keyed by slate date; requestAnimationFrame defers scrollIntoView until the old long day has collapsed.",
-    "Date header uses scroll-mt-24 and smooth scrolling except when prefers-reduced-motion is enabled. Initial mount, same-date state and collapsing the current date do not trigger a scroll; opening a date after a filter/section reset does.",
-    "Presentation-only behavior. No changes to date grouping, selected-date state, run/prediction records, daily W-L / NET, carried-reference visibility, commissioner details, Agent Transcript, bet controls, grading, selection, pricing, staking, API or database. Application marker advances to v5.10.7; engine v6 / prompt v6 / playbook v6 unchanged."
-  ],
+  "deliveryId": "2026-12-13-v5108-scoreboard-sport-ledger-reconciliation",
+  "deliveryDate": "2026-12-13",
+  "baseMainSha": "45ae2003dffe782c9f41a54c2a499312077a9397",
+  "baseResolution": {
+    "method": "Public GitHub commit metadata/patch and SHA-pinned source references",
+    "sandboxClone": "Unavailable: DNS/network resolution failed",
+    "note": "This is the verified base revision used for the delta. The future extraction commit SHA is intentionally not predicted."
+  },
+  "release": {
+    "application": "5.10.8",
+    "name": "Scoreboard Sport and Ledger Reconciliation",
+    "engine": "v6 unchanged",
+    "prompt": "v6 unchanged",
+    "playbook": "v6 unchanged"
+  },
   "files": {
     "added": [
-      "docs/decisions/008-collapsible-war-room-commissioner-summary.md",
-      "src/lib/war-room-summary.ts",
-      "tests/war-room-summary.test.ts",
-      "docs/decisions/009-prediction-ledger-commissioner-disclosure.md",
-      "docs/decisions/010-ledger-date-auto-scroll.md"
+      "docs/decisions/011-scoreboard-sport-and-ledger-reconciliation.md",
+      "src/lib/scoreboard-accounting.ts",
+      "tests/scoreboard-accounting.test.ts"
     ],
     "updated": [
       "HANDOFF.md",
       "PROJECT_BIBLE.md",
       "PROJECT_MAP.md",
       "docs/README.md",
-      "docs/architecture/AGENT_ACTIVITY.md",
       "docs/architecture/INVARIANTS.md",
-      "docs/architecture/SHADOW_EVALUATION.md",
       "docs/architecture/SOURCE_INVENTORY.md",
-      "docs/architecture/SYSTEM_OVERVIEW.md",
-      "docs/decisions/003-date-grouped-ledger-and-log-references.md",
-      "docs/decisions/007-prospective-shadow-evaluation.md",
-      "docs/operations/LAST_DELIVERY.json",
       "docs/operations/SESSION_RECORDS.md",
       "docs/quality/TESTING_AND_ACCEPTANCE.md",
-      "src/components/agents-view.tsx",
-      "src/components/ledger.ts",
-      "src/components/runs-view.tsx",
-      "src/components/war-room.tsx",
-      "src/db/schema.ts",
-      "src/lib/engine.ts",
+      "src/app/api/scoreboard/route.ts",
+      "src/components/scoreboard-view.tsx",
       "src/lib/release.ts",
-      "src/lib/shadow-evaluation.ts",
-      "tests/ledger.test.ts",
-      "tests/shadow-evaluation.test.ts"
+      "docs/operations/LAST_DELIVERY.json"
     ],
     "deleted": []
   },
-  "checks": {
-    "base_source_sha": "PARTIAL_PREFIX_3A5322A_ONLY_FROM_OWNER_V5_10_0_VERCEL_LOG; CURRENT_REMOTE_MAIN_FULL_SHA_NOT_RESOLVED",
-    "prior_delivery_verification": "PASS_V5_10_6_ZIP_28_EXACT_PATHS; ZIP_CRC_PASS; ALL_27_RECORDED_NON_SELF_REFERENTIAL_SHA256_MATCHED",
-    "ledger_date_transition_tests": "PASS_13_OF_13_NODE_22_16_NATIVE_TYPE_STRIPPING_WITH_TEMPORARY_RUNNER_COPY_AND_EXPLICIT_TS_IMPORT_EXTENSION; COMMITTED_TEST_SOURCE_UNCHANGED",
-    "pure_ledger_helper_typecheck": "PASS_TSC_STRICT_NO_EMIT_ES2022_NODE_NEXT_LEDGER_TS",
-    "typescript_syntax": "PASS_TRANSPILEMODULE_ZERO_ERROR_DIAGNOSTICS_RUNS_VIEW_TSX_LEDGER_TS_RELEASE_TS_LEDGER_TEST_TS",
-    "auto_scroll_ui_contract": "PASS_DATE_KEYED_BUTTON_REFS; POST_RENDER_USE_EFFECT_AND_REQUEST_ANIMATION_FRAME; SCROLL_INTO_VIEW_BLOCK_START; SCROLL_MT_24; PREFERS_REDUCED_MOTION; NO_SCROLL_ON_INITIAL_MOUNT_OR_COLLAPSE",
-    "test_source_inventory": "328_DIRECT_TEST_AND_IT_CALL_EXPRESSIONS_ACROSS_28_TEST_FILES",
-    "dependency_install": "NOT_RUN_PROJECT_NODE_MODULES_UNAVAILABLE; NO_INSTALL_ATTEMPTED_IN_THIS_PRESENTATION_ONLY_CHANGE",
-    "full_test_suite": "NOT_RUN_PROJECT_DEPENDENCIES_NOT_INSTALLED",
-    "full_application_typecheck": "NOT_RUN_PROJECT_DEPENDENCIES_NOT_INSTALLED",
-    "next_production_build": "NOT_RUN_IN_SANDBOX; VERCEL_FULL_TYPESCRIPT_AND_PRODUCTION_BUILD_REQUIRED",
-    "eslint": "NOT_RUN_PROJECT_DEPENDENCIES_NOT_INSTALLED",
-    "database_integration": "NOT_RUN_NO_DATABASE_OR_SCHEMA_CHANGE_IN_THIS_DELIVERY",
-    "archive_integrity": "PASS_ZIP_CRC; VERIFIED_AFTER_FINAL_DOC_AND_MANIFEST_HASH_UPDATE",
-    "manifest_paths_match_package": "PASS_29_OF_29_EXACT_REPOSITORY_RELATIVE_PATHS",
-    "sha256_payloads": "PASS_28_OF_28_NON_SELF_REFERENTIAL_PAYLOAD_HASHES_MATCH",
-    "github_actions_extraction": "PENDING_OWNER_UPLOAD_TO_UPLOADS_INBOX_AND_SUCCESSFUL_ACTIONS_CONFIRMATION",
-    "vercel_deployment": "PENDING_ACTIONS_EXTRACTION_AND_OWNER_PROVIDED_FULL_TYPESCRIPT_PLUS_NEXT_BUILD_RESULT; LAST_OWNER_CONFIRMED_PASS_RECORDED_AS_V5_9_1",
-    "live_phone_acceptance": "PENDING_V5_10_7_DEPLOYMENT; SWITCH_BETWEEN_DATES_WHEN_PRIOR_DAY_HAS_LONG_DETAILS_OR_AGENT_TRANSCRIPT; VERIFY_NEW_DATE_HEADER_SCROLLS_TO_TOP; VERIFY_INITIAL_LOAD_AND_COLLAPSE_DO_NOT_JUMP; VERIFY_REDUCED_MOTION"
-  },
+  "fileCount": 15,
   "contentHashAlgorithm": "SHA-256",
   "contentSha256": {
-    "docs/decisions/008-collapsible-war-room-commissioner-summary.md": "7a78133d541cc5e2dc46ba15d46b7965c944fda9a14351ee4668b0507260d8fe",
-    "src/lib/war-room-summary.ts": "c8e7f2efabacc135ff2a7fce2183b94bf9ce7ff6c2e7f4655fa2d8ffd6b6d73e",
-    "tests/war-room-summary.test.ts": "e0dfee90bd761c71e6c2f0e1d78db2e2ad501120aa2d8725bcaa73078ae7f709",
-    "docs/decisions/009-prediction-ledger-commissioner-disclosure.md": "a4cd981a01babf48e229a4bdd77fb5886923e74511c71993d7acb3f6e68bb97d",
-    "docs/decisions/010-ledger-date-auto-scroll.md": "82422d3cfc8b5f4a3f6565c090299ac71bb1ca2da341a21155622f54753bbd06",
-    "HANDOFF.md": "1c815efd122a6ea5de13558a7828818d40955ece08c599de985fb700c1f76972",
-    "PROJECT_BIBLE.md": "e219a88c34bd7e2ec7e0b0510c9aba4a51b6f95513805b468fadd2fa0b218577",
-    "PROJECT_MAP.md": "971b5243032f007bd79e35a3a500cbce253d9e27164d496d7be8424852a595fb",
-    "docs/README.md": "da596b6cf0ee8ba8b2eb5628c0329e994e2737afae701d35c1e61f137bee3017",
-    "docs/architecture/AGENT_ACTIVITY.md": "c63a8a3180388764529c64367478fef6bff8dc1aaef711cd70744d69b719e212",
-    "docs/architecture/INVARIANTS.md": "a770fb0d3962b4edd43bb3333dad8ed296834b92a1db4e7c98016122aae50e6e",
-    "docs/architecture/SHADOW_EVALUATION.md": "ec37e974ab0899d688727894e93b15330d2b151d9aa18f6bef464289932d8510",
-    "docs/architecture/SOURCE_INVENTORY.md": "56330c14bb4170f2631307bccc6f1c74313f252e99882316abf839ed58786e07",
-    "docs/architecture/SYSTEM_OVERVIEW.md": "874a242a24f3073648060f49e8ff1e15fa01fdd6b9cdbd550e5d9730f06c3bc3",
-    "docs/decisions/003-date-grouped-ledger-and-log-references.md": "d29b98dab39d88d1852a158aeb316ffa7a18c67fb96d463fe9e95f92770c3332",
-    "docs/decisions/007-prospective-shadow-evaluation.md": "0621b1aee1c3616ed002f70db5c8928a59f0b871c0863f7efe3871cf6d296d9a",
-    "docs/operations/SESSION_RECORDS.md": "abea3f8648b3fa735b2cbfc986d83dc2136fbc3aee2e05598451b8f8c910f10b",
-    "docs/quality/TESTING_AND_ACCEPTANCE.md": "33585bc138e5497596c1b7dd292e94eff9965b43b8e07f6a692ce3f190a2ca06",
-    "src/components/agents-view.tsx": "b6ea4df3b3d6637d0a7ea397feb81c821abb9218c5fcd09f711ac7b9a85d736d",
-    "src/components/ledger.ts": "27e841c18f561f99dc574d283453d2bbc00dc85419ccd6b2bbe894f507258f9b",
-    "src/components/runs-view.tsx": "9e3b27a9896f1361dcb43765fbae18ae2ad61d1d1fb0e5624325da0374c102ff",
-    "src/components/war-room.tsx": "56e3a4b0a8d8392e4e7794f995ec177e40bc305f16c7e8e9b8b1a82b0d73b597",
-    "src/db/schema.ts": "0941903f67ad7849b0ed24ecf518b977c37b0e4740ad195affe638850fccd351",
-    "src/lib/engine.ts": "2ad1effa9e51fa17681d737a929d5f1231536784dc430b01332a27e57a667a75",
-    "src/lib/release.ts": "c01cf53fa20aa8d89df3bb30cd681247a0233f4226bcfb2293986fd0480d308f",
-    "src/lib/shadow-evaluation.ts": "1ded9d60d540c185587f23159cf33e081e86bd53acb4d32aa731bc64429fdc58",
-    "tests/ledger.test.ts": "bd00872271bea363b47d044790b39c6ad2392b3194b7a763d387e5bbe5e902c3",
-    "tests/shadow-evaluation.test.ts": "4d9a6b3c5049fb61a4d2305c4fba9b73fbe59179fd15f501d611104cd049fd20"
+    "docs/decisions/011-scoreboard-sport-and-ledger-reconciliation.md": "e32f19c606853a85b41119c9bf55030e198e875fcd1edde0ee663d45c86512ad",
+    "src/lib/scoreboard-accounting.ts": "2107a3f654fbc4b7d200569e8fbf0d9a71bc29466284f407d9207910873da131",
+    "tests/scoreboard-accounting.test.ts": "76983b86a36285278e2ac87d8a12835e3071a3a469a6e884171589e7ec938b10",
+    "HANDOFF.md": "02fd048dbcb13b275e94d42a3016bc041c17306b86fe40ffaef1fcf48e64904f",
+    "PROJECT_BIBLE.md": "8c90586783ff70aa42e36e1bbb994811576a2ce4c02bc3f3a98632f9b5d69bbc",
+    "PROJECT_MAP.md": "7633203f3ad4dd60125905c68f1908299b57f9e73bf6a071d07f144aa7c4b04f",
+    "docs/README.md": "b2efef33b46c50f1d31f37bfc08fa3eaed1282de202b99931dbb68938c1de411",
+    "docs/architecture/INVARIANTS.md": "fea2b4284a27da7688a92bca6a9495e37d80e09210b9ecc9219e97fe7b80bb4f",
+    "docs/architecture/SOURCE_INVENTORY.md": "44f37df7f7df79a44581b0c2e59e41abbfcc959fbda9d0f0228ce93b17321fa1",
+    "docs/operations/SESSION_RECORDS.md": "601b6a39c78e06c18b0b29f5825e2c84e1357f6655023145138e9a3f20c0d6b4",
+    "docs/quality/TESTING_AND_ACCEPTANCE.md": "87d6f8b39b777857a454d0d1ee70ed2e3c2b7d817543f70249182e10f53a36ee",
+    "src/app/api/scoreboard/route.ts": "54e25586c0d0a4c4c39ea9c20ffc5a230c2db12e89bac211b2f663ed402dee9b",
+    "src/components/scoreboard-view.tsx": "649e5f047a187232ed5aaab485a3d511ae35f1e6796b621a216d59b379dc19bc",
+    "src/lib/release.ts": "4a49621c87a1d9b5fd4f109bcc78b4ed28ddbfa8c3102fcfede8b6503cb52613"
+  },
+  "checks": {
+    "source": {
+      "status": "PASS",
+      "detail": "Resolved current public main SHA as a full 40-character commit from public GitHub commit metadata/patch and used SHA-pinned source references. Sandbox Git clone was unavailable due DNS."
+    },
+    "previous_upload_extraction": {
+      "status": "HISTORICAL_PASS",
+      "detail": "Previous upload extraction workflow run #40 was reported successful for the base extraction commit. This is not evidence for this package."
+    },
+    "scoreboard_accounting_tests": {
+      "status": "PASS",
+      "detail": "node --experimental-strip-types --test tests/scoreboard-accounting.test.ts: 5 tests passed, 0 failed."
+    },
+    "helper_typecheck": {
+      "status": "PASS",
+      "detail": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext src/lib/scoreboard-accounting.ts completed without diagnostics."
+    },
+    "changed_file_syntax": {
+      "status": "PASS",
+      "detail": "TypeScript transpileModule syntax check passed with zero diagnostics for the five changed/new TS and TSX files."
+    },
+    "api_ui_contract": {
+      "status": "PASS",
+      "detail": "12 static route/UI/accounting contract assertions passed, including API summary fields, shared Ledger source, eligible positive-unit markets, deduplication normalization and separate forecast/BET sections."
+    },
+    "repository_hygiene": {
+      "status": "PASS",
+      "detail": "Whitespace, trailing-space and NUL-byte checks passed across all package source and documentation files."
+    },
+    "full_test_suite": {
+      "status": "NOT_RUN",
+      "detail": "No complete checkout/dependency tree was available in the sandbox."
+    },
+    "full_typechecks": {
+      "status": "NOT_RUN",
+      "detail": "Application and test-project typechecks require the repository dependencies and full current source tree."
+    },
+    "production_build_and_lint": {
+      "status": "NOT_RUN",
+      "detail": "Next.js production build and ESLint were not run; dependencies/full checkout were unavailable."
+    },
+    "database_integration": {
+      "status": "NOT_RUN",
+      "detail": "No live Neon or PGlite integration session was available; no database migration is included."
+    },
+    "live_api": {
+      "status": "NOT_RUN",
+      "detail": "Production DNS/network access unavailable in the sandbox; live /api/scoreboard and /api/version were not checked."
+    },
+    "github_extraction_for_this_package": {
+      "status": "PENDING_OWNER_UPLOAD",
+      "detail": "Owner uploads this delta ZIP into uploads/; confirm extraction commit and archive cleanup separately."
+    },
+    "vercel_deployment": {
+      "status": "PENDING",
+      "detail": "Confirm Vercel build after extraction and verify /api/version reports 5.10.8. No deployment is claimed."
+    },
+    "phone_acceptance": {
+      "status": "PENDING",
+      "detail": "Confirm forecast and actual Ledger W-L by sport, aliases, pending/push/void counts and calibration on the live phone UI."
+    },
+    "archive_integrity": {
+      "status": "PASS_AFTER_CREATION",
+      "detail": "Archive CRC, exact ZIP member paths, member count and payload SHA-256 values are validated after ZIP creation."
+    }
+  },
+  "outstandingVerification": [
+    "Owner upload and GitHub Actions extraction commit; confirm uploaded archive removed from uploads/.",
+    "Vercel production deployment and /api/version reports release 5.10.8.",
+    "Live database comparison of Scoreboard forecast and actual Ledger records across multiple sports/promotions.",
+    "Full npm test, application/test typechecks, Next.js production build and ESLint.",
+    "Mobile acceptance of actual BET W-L by sport, aliases, pending/push/void treatment and forecast separation."
+  ],
+  "package": {
+    "fileName": "NEONSLIP-v5.10.8-scoreboard-sport-ledger-reconciliation.zip",
+    "entries": 15,
+    "pathsMatchManifest": true,
+    "includesWorkflowFiles": false,
+    "includesDatabaseMigrations": false,
+    "includesSecretsOrBuildOutput": false
   },
   "nextSessionVerification": [
-    "Resolve the current full public main SHA; 3a5322a remains a seven-character prefix only. Try Git clone / ls-remote, then cache-busted public commit patch and SHA-pinned raw files. The current public raw HANDOFF inspected in this session was stale at v5.9.1; do not claim it verifies newer main.",
-    "Verify Actions extraction and exact package paths; confirm v5.10.6 carry-forward files and all hashes, plus removal of the uploaded ZIP.",
-    "Confirm Vercel full TypeScript check and Next production build; check /api/version reports v5.10.7.",
-    "On phone, open a long day with commissioner disclosure or Agent Transcript, then tap another date. Confirm viewport scrolls to the newly opened date header with clear margin under the app header.",
-    "Confirm initial most-recent day does not jump on page load; collapsing a day does not scroll; re-opening after filters or Ledger/Log section resets scrolls to the selected date; reduced-motion setting uses non-smooth scroll.",
-    "Confirm one-open-date rule, date grouping, per-run disclosure, pick table, Agent Transcript, Log, daily W-L / NET, carried references, bet controls and all betting behavior remain unchanged."
+    "Resolve current main SHA and confirm extraction commit contains this manifest deliveryId.",
+    "Compare every file path and SHA-256 against this manifest; confirm no approved deletion was skipped.",
+    "Inspect GitHub Actions extraction result and uploads/ cleanup.",
+    "Inspect Vercel deployment associated with the extraction commit.",
+    "Verify /api/version and reconcile actual /api/scoreboard output against shared predictions and forecasts."
   ],
   "notes": [
-    "No current public 40-character main SHA could be resolved in this sandbox. The only verified source prefix is 3a5322a from the owner-provided v5.10.0 Vercel log; the current raw GitHub HANDOFF was stale at v5.9.1.",
-    "The v5.10.6 prior ZIP was materialized from the user Library and independently verified: 28 member paths exactly matched its manifest; ZIP CRC returned no error; all 27 non-self-referential hashes matched.",
-    "The new date-scroll trigger is presentation-only. It stores only DOM refs keyed by slate date and uses a client effect after expandedDate changes. It does not modify the grouped run list or stored prediction data.",
-    "No workflow, uploads inbox, database migration, deletion manifest, dependency, lockfile, environment value, credential, node_modules or build output is included."
-  ],
-  "packageFile": "NEONSLIP-v5.10.7-ledger-selected-date-auto-scroll.zip",
-  "packageEntries": 29
+    "Forecast W-L and actual shared Ledger BET W-L are separate populations.",
+    "Actual BET aggregate reads predictions only; never user_bets or the retired public-run feed.",
+    "Only positive-unit moneyline and fight_ml rows count; wins/losses determine hit rate, while pending/push/void remain separate.",
+    "Canonicalization is read-time only and does not mutate historical database records.",
+    "No workflow file is included; workflow changes are installed separately."
+  ]
 }
